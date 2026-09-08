@@ -39,4 +39,16 @@ final class AppStateSearchTests: XCTestCase {
 
         XCTAssertEqual(searchable.map(\.id), [prose.id, secret.id])
     }
+
+    func testSearchableItemsHonourManualSensitivityMarks() {
+        let storage = StorageManager(inMemory: true)
+        let markedProse = makeItem("meeting notes for monday", in: storage)
+        let unmarkedSecret = makeItem("Xk9#mP2$vLq7", in: storage)
+        markedProse.sensitivityOverride = true
+        unmarkedSecret.sensitivityOverride = false
+
+        let searchable = AppState.searchableItems([markedProse, unmarkedSecret], hidePasswords: true)
+
+        XCTAssertEqual(searchable.map(\.id), [unmarkedSecret.id])
+    }
 }

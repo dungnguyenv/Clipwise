@@ -8,6 +8,8 @@ enum Constants {
     static let showDockIconKey = "showDockIcon"
     static let playSoundOnPasteKey = "playSoundOnPaste"
     static let hidePasswordsKey = "hidePasswords"
+    /// Minutes after which a sensitive item is removed from history; 0 = never.
+    static let secretExpiryMinutesKey = "secretExpiryMinutes"
     static let popupWidthKey = "popupWidth"
     static let popupHeightKey = "popupHeight"
 

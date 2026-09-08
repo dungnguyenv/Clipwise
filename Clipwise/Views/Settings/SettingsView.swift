@@ -61,7 +61,7 @@ struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(width: 460, height: 340)
+        .frame(width: 460, height: 380)
     }
 }
 
