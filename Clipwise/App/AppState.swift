@@ -47,6 +47,7 @@ final class AppState {
             Constants.searchModeKey: SearchMode.mixed.rawValue,
             Constants.showDockIconKey: true,
             Constants.hidePasswordsKey: true,
+            Constants.secretExpiryMinutesKey: 0,
         ])
 
         loadItems()
@@ -57,6 +58,7 @@ final class AppState {
     }
 
     func loadItems() {
+        purgeExpiredSecrets()
         let limit = UserDefaults.standard.integer(forKey: Constants.historyLimitKey)
         items = storageManager.fetchAll(limit: limit > 0 ? limit : Constants.defaultHistoryLimit)
         applySearch()
@@ -91,6 +93,37 @@ final class AppState {
     static func searchableItems(_ items: [ClipboardItem], hidePasswords: Bool) -> [ClipboardItem] {
         guard hidePasswords else { return items }
         return items.filter { !$0.isSensitive }
+    }
+
+    // MARK: - Secret Expiry
+
+    private var secretExpiryTimer: Timer?
+
+    /// Removes sensitive items older than the "Remove secrets from history after"
+    /// setting. 0 (Never) is a no-op. Returns how many were removed.
+    @discardableResult
+    func purgeExpiredSecrets() -> Int {
+        let minutes = UserDefaults.standard.integer(forKey: Constants.secretExpiryMinutesKey)
+        guard minutes > 0 else { return 0 }
+        let cutoff = Date(timeIntervalSinceNow: -TimeInterval(minutes) * 60)
+        return storageManager.purgeExpiredSecrets(olderThan: cutoff)
+    }
+
+    /// Sweeps on a timer so a secret doesn't outlive its expiry just because nothing
+    /// happened: `loadItems` purges too, which covers every panel open and every
+    /// capture, but a secret copied and then left alone would otherwise sit on disk
+    /// until the next one of those.
+    func startSecretExpirySweep(interval: TimeInterval = 60) {
+        secretExpiryTimer?.invalidate()
+        secretExpiryTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.purgeExpiredSecrets() > 0 else { return }
+                // Only when something actually went: `loadItems` re-runs the search
+                // and resets the selection, which would be disruptive on every tick
+                // while the panel is open.
+                self.loadItems()
+            }
+        }
     }
 
     var onDismissPanel: (() -> Void)?
