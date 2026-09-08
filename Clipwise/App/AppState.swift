@@ -90,7 +90,7 @@ final class AppState {
     /// keystroke. They still appear in the unfiltered list, where the mask does its job.
     static func searchableItems(_ items: [ClipboardItem], hidePasswords: Bool) -> [ClipboardItem] {
         guard hidePasswords else { return items }
-        return items.filter { !$0.looksLikePassword }
+        return items.filter { !$0.isSensitive }
     }
 
     var onDismissPanel: (() -> Void)?
@@ -126,6 +126,16 @@ final class AppState {
         guard index < filteredItems.count else { return }
         let item = filteredItems[index]
         storageManager.togglePin(item)
+        applySearch()
+    }
+
+    /// Flips the manual sensitivity mark on a row. Re-runs the search afterwards: with
+    /// "Hide passwords & secrets" on, a freshly marked item must drop out of the
+    /// current results (see `searchableItems`) and an unmarked one must come back.
+    func toggleSensitivity(at index: Int) {
+        guard index < filteredItems.count else { return }
+        let item = filteredItems[index]
+        storageManager.toggleSensitivity(item)
         applySearch()
     }
 

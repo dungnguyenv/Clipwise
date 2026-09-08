@@ -6,7 +6,7 @@ struct PreviewPopoverView: View {
     @AppStorage(Constants.hidePasswordsKey) private var hidePasswords = true
 
     private var isSensitive: Bool {
-        hidePasswords && item.looksLikePassword
+        hidePasswords && item.isSensitive
     }
 
     /// Max height = 1/3 of screen height
@@ -36,15 +36,20 @@ struct PreviewPopoverView: View {
 
             Divider()
 
-            // Content preview
+            // Content preview. Sensitivity is checked before the type switch: an item
+            // marked sensitive by hand may be an image or a file, not just text.
             Group {
-                switch item.primaryType {
-                case .image:
-                    imagePreview
-                case .fileURL:
-                    filePreview
-                default:
-                    textPreview
+                if isSensitive {
+                    sensitivePlaceholder
+                } else {
+                    switch item.primaryType {
+                    case .image:
+                        imagePreview
+                    case .fileURL:
+                        filePreview
+                    default:
+                        textPreview
+                    }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -53,17 +58,19 @@ struct PreviewPopoverView: View {
         .frame(maxHeight: maxHeight)
     }
 
+    private var sensitivePlaceholder: some View {
+        HStack {
+            Image(systemName: "lock.fill")
+                .foregroundStyle(.orange)
+            Text("Sensitive content hidden")
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+        }
+    }
+
     @ViewBuilder
     private var textPreview: some View {
-        if isSensitive {
-            HStack {
-                Image(systemName: "lock.fill")
-                    .foregroundStyle(.orange)
-                Text("Sensitive content hidden")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
-            }
-        } else if let text = item.plainText {
+        if let text = item.plainText {
             ScrollView(.vertical) {
                 Text(text)
                     .font(.system(size: 11, design: .monospaced))

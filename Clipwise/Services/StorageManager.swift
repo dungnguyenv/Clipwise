@@ -156,4 +156,13 @@ final class StorageManager {
             NSLog("[Clipwise] Failed to toggle pin: \(error)")
         }
     }
+
+    func toggleSensitivity(_ item: ClipboardItem) {
+        item.toggleSensitivityOverride()
+        do {
+            try context.save()
+        } catch {
+            NSLog("[Clipwise] Failed to toggle sensitivity: \(error)")
+        }
+    }
 }

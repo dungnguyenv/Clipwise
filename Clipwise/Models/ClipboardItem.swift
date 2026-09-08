@@ -16,6 +16,14 @@ final class ClipboardItem {
     var sourceAppName: String?
     var contentHash: String  // SHA256 hash for duplicate detection
 
+    /// Manual override of `looksLikePassword`, set from the row's context menu. `nil`
+    /// means "use the heuristic". Optional on purpose: it was added after the app
+    /// shipped, and an optional attribute is a lightweight migration SwiftData performs
+    /// in place (pinned by `SchemaMigrationTests`) — a non-optional one would have sent
+    /// `StorageManager` down its delete-the-store recovery path on every user's first
+    /// launch.
+    var sensitivityOverride: Bool?
+
     @Relationship(deleteRule: .cascade, inverse: \ClipboardItemContent.item)
     var contents: [ClipboardItemContent] = []
 
@@ -72,6 +80,20 @@ final class ClipboardItem {
     }
 
     // MARK: - Password Detection
+
+    /// What the list, the preview, search exclusion and secret expiry all treat as
+    /// sensitive: the manual override when one is set, the heuristic otherwise.
+    var isSensitive: Bool {
+        sensitivityOverride ?? looksLikePassword
+    }
+
+    /// Flips `isSensitive`. Lands back on `nil` whenever the wanted state is what the
+    /// heuristic already says, so marking and then unmarking an item leaves no
+    /// redundant override behind — the override only ever records a disagreement.
+    func toggleSensitivityOverride() {
+        let wanted = !isSensitive
+        sensitivityOverride = wanted == looksLikePassword ? nil : wanted
+    }
 
     /// Heuristic: does this item's plain text look like a password or secret?
     /// The decision lives in the static `looksLikePassword(_:)` so it can be tested

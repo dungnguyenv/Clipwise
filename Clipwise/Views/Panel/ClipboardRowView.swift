@@ -9,7 +9,7 @@ struct ClipboardRowView: View {
     @AppStorage(Constants.hidePasswordsKey) private var hidePasswords = true
 
     private var isSensitive: Bool {
-        hidePasswords && item.looksLikePassword
+        hidePasswords && item.isSensitive
     }
 
     var body: some View {

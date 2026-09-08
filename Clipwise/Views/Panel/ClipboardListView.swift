@@ -35,6 +35,12 @@ struct ClipboardListView: View {
                             Button(item.isPinned ? "Unpin" : "Pin") {
                                 appState.togglePin(at: index)
                             }
+                            // Offered regardless of the hide toggle: the mark is a fact
+                            // about the item (it also drives secret expiry), the toggle
+                            // only decides whether marked items are masked on screen.
+                            Button(item.isSensitive ? "Mark as Not Sensitive" : "Mark as Sensitive") {
+                                appState.toggleSensitivity(at: index)
+                            }
                             Button("Delete") {
                                 appState.deleteItem(at: index)
                             }
