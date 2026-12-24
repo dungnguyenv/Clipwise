@@ -21,9 +21,20 @@ final class ImageTextFactsTests: XCTestCase {
         XCTAssertTrue(ImageTextFacts.facts(for: "$ cat id\n-----BEGIN RSA PRIVATE KEY-----\nabc").containsSecret)
     }
 
+    /// The spec's separator list missed these; a git remote with a token in it is a common
+    /// thing to have on screen.
+    func testKeysAreCaughtInsideURLsTablesAndMarkdown() {
+        let key = "ghp_" + String(repeating: "a1", count: 12)
+        for text in ["origin https://\(key)@github.com/me/repo.git", "https://vault.example/v1/\(key)",
+                     "https://x.example/?a=1&\(key)", "|\(key)|", "**\(key)**", "C:\\\(key)"] {
+            XCTAssertTrue(ImageTextFacts.facts(for: text).containsSecret, text)
+        }
+    }
+
     func testOrdinaryScreenshotsAreNotFlagged() {
         for text in ["let x1 = Foo_Bar(baz: 42)!", "sk-learn 1.5", "ssh-rsa AAAAB3NzaC1yc2E",
-                     "-----BEGIN CERTIFICATE-----"] {
+                     "-----BEGIN CERTIFICATE-----", "https://shop.example/sk-sk/kosik",
+                     "node_modules/npm_config/index.js"] {
             XCTAssertFalse(ImageTextFacts.facts(for: text).containsSecret, text)
         }
     }

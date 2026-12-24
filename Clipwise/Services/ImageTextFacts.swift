@@ -44,7 +44,7 @@ final class ImageTextFacts {
     // MARK: - Secrets
 
     private static let minimumTokenLength = 20
-    private static let tokenSeparators: Set<Character> = Set("=:,;\"'`()[]{}<>“”‘’")
+    private static let tokenSeparators: Set<Character> = Set("=:,;\"'`()[]{}<>“”‘’/@|&?\\*#")
 
     /// Deliberately narrower than `ClipboardItem.looksLikePassword`: its "3+ character
     /// classes" rule was written for one copied token and would flag most screenshots of
