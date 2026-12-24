@@ -30,8 +30,13 @@ final class AppState {
     let searchEngine: SearchEngine
     let itemEditService: ItemEditService
 
-    init() {
-        let storage = StorageManager()
+    /// `storageManager` is for tests. Unit tests host inside the app, where
+    /// `ClipwiseApp.body` can still fall back to a bare `AppState()`; opening the real
+    /// store there would run test code, and any schema change under test, against the
+    /// user's actual history.
+    init(storageManager: StorageManager? = nil) {
+        let storage = storageManager
+            ?? StorageManager(inMemory: NSClassFromString("XCTestCase") != nil)
         let filter = AppFilterService()
 
         self.storageManager = storage

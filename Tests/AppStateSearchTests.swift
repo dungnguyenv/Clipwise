@@ -20,6 +20,12 @@ final class AppStateSearchTests: XCTestCase {
         return item
     }
 
+    func testDefaultStorageStaysInMemoryUnderTests() {
+        let configurations = AppState().storageManager.container.configurations
+
+        XCTAssertTrue(configurations.allSatisfy(\.isStoredInMemoryOnly), "tests must never open the real history")
+    }
+
     func testSearchableItemsDropConcealedItemsWhileHidingPasswords() {
         let storage = StorageManager(inMemory: true)
         let prose = makeItem("meeting notes for monday", in: storage)

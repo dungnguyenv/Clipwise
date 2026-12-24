@@ -24,6 +24,11 @@ final class ClipboardItem {
     /// launch.
     var sensitivityOverride: Bool?
 
+    /// Text read from the item's image by `TextRecognitionService`. `nil` means not done
+    /// yet, `""` means done with nothing found; at most `Constants.maxRecognizedTextLength`
+    /// characters. Optional for the same migration reason as `sensitivityOverride`.
+    var recognizedText: String?
+
     @Relationship(deleteRule: .cascade, inverse: \ClipboardItemContent.item)
     var contents: [ClipboardItemContent] = []
 
@@ -60,12 +65,16 @@ final class ClipboardItem {
         return String(data: data, encoding: .utf8)
     }
 
-    var image: NSImage? {
-        guard let content = contents.first(where: {
+    /// The first image representation's bytes, undecoded.
+    var imageData: Data? {
+        contents.first {
             let utType = UTType($0.type) ?? .data
             return utType.conforms(to: .image)
-        }), let data = content.value else { return nil }
-        return NSImage(data: data)
+        }?.value
+    }
+
+    var image: NSImage? {
+        imageData.flatMap(NSImage.init(data:))
     }
 
     var fileURLs: [URL] {
