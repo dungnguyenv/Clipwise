@@ -80,6 +80,17 @@ final class PasteService {
         return pasteboard.writeObjects([pbItem])
     }
 
+    /// Like copying an item, this carries the marker that keeps the text from being
+    /// captured as a new history entry.
+    @discardableResult
+    func writeToPasteboard(text: String, to pasteboard: NSPasteboard = .general) -> Bool {
+        let pbItem = NSPasteboardItem()
+        pbItem.setData(Data(), forType: ClipboardMonitor.internalMarker)
+        pbItem.setString(text, forType: .string)
+        pasteboard.clearContents()
+        return pasteboard.writeObjects([pbItem])
+    }
+
     // MARK: - Wait for target app
 
     private nonisolated static func waitForFrontmost(pid: pid_t?, timeout: TimeInterval) async {

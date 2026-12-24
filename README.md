@@ -6,6 +6,7 @@ A lightweight, native macOS clipboard manager — inspired by [Maccy](https://ma
 
 - **Clipboard History** — Automatically saves everything you copy (text, images, files)
 - **Quick Search** — Fuzzy, exact, and regex search modes
+- **Text in Images** — Find screenshots by the words in them and copy that text out, read entirely on your Mac (Vietnamese and English)
 - **Global Shortcuts** — `Cmd+Shift+C` (menu bar) / `Cmd+Shift+V` (at cursor)
 - **Auto Paste** — Select an item and press Enter to paste directly into the active app
 - **Preview** — Hover or select an item to see a full preview popover

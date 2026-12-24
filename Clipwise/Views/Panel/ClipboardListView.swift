@@ -15,6 +15,7 @@ struct ClipboardListView: View {
                             item: item,
                             isSelected: index == appState.selectedIndex,
                             isHovering: appState.hoveredItemID == item.id,
+                            matchSnippet: appState.matchSnippets[item.id],
                             onEdit: { appState.editItem(at: index) }
                         )
                         .id(item.id)
@@ -47,6 +48,11 @@ struct ClipboardListView: View {
                             Divider()
                             Button("Copy") {
                                 appState.pasteService.writeToPasteboard(item)
+                            }
+                            if let text = item.recognizedText, !text.isEmpty {
+                                Button("Copy Text from Image") {
+                                    appState.pasteService.writeToPasteboard(text: text)
+                                }
                             }
                         }
                         // Not `.popover` — that one is transient and swallows the first

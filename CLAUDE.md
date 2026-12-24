@@ -159,12 +159,38 @@ Two SDK quirks worth knowing before touching the renderer or its tests:
   nothing — a no-op that silently reduced the highlighter to a plain
   35%-alpha stroke and went unnoticed through five review passes.
 
+### Image Text Recognition
+
+`TextRecognitionService` reads the text of image items one at a time and stores it in
+`ClipboardItem.recognizedText` (`nil` = not done, `""` = done, nothing found). Search
+matches it, `ImageTextFacts` caches its folded form and whether it holds a secret, and
+the context menu offers "Copy Text from Image".
+
+- **Why a helper.** Vision keeps ~100 MB once used. `ClipwiseOCR` (its own target, in
+  `Contents/MacOS/`) reads one image on stdin, prints JSON and exits, so the menu bar
+  app never holds that memory and a Vision crash costs one result.
+- **Never change the helper's product name `ClipwiseOCR` or bundle identifier
+  `com.clipwise.app.ocr`.** macOS appears to cache the prepared Vision model under them;
+  a change costs every user another 60–70 s first run at near a full core.
+- **Stale results.** A result is written only if the item still exists with the same
+  `contentHash`, and an image overwrite in the editor clears `recognizedText` in the same
+  save. Break either and text the user pixelated becomes searchable again.
+- **Halting.** One timeout or three failures in a row stop the queue until the next
+  launch, so a broken helper can't burn CPU on the whole history. A failed image is not
+  retried within a launch.
+- The queue holds identifiers, never image data. `ModelContext.fetchIdentifiers` with a
+  sort throws unless `descriptor.includePendingChanges = false`.
+- Run the helper at `.utility`; `.background` is 5–30× slower.
+- Never log recognised text.
+- `AppState()` uses an in-memory store under XCTest, because `ClipwiseApp.body` can create
+  one inside the test host. Keep it that way, or tests open the user's real history.
+
 ### Password Detection
 
 `ClipboardItem.looksLikePassword(_:)` (static and pure, pinned by `PasswordDetectionTests`) uses heuristics: single-line, no spaces, 8-128 chars, 3+ character classes (upper/lower/digit/symbol), known API key prefixes (`sk-`, `ghp_`, `glpat-`, `eyJ`, etc.), or a PEM `-----BEGIN … PRIVATE KEY` block — the one multi-line case, checked before the shape guard. Password detection excludes URLs, emails, file paths, and domains to avoid false positives.
 
-**`isSensitive` is the property everything consults**, not `looksLikePassword`. It is `sensitivityOverride ?? looksLikePassword`: the context menu's "Mark as Sensitive" / "Mark as Not Sensitive" writes the optional `Bool` override, and toggling lands back on `nil` whenever the wanted state matches the heuristic, so the field only ever records a disagreement. Marking works on any item, including images and files — the preview popover checks `isSensitive` *before* its type switch for that reason.
+**`isSensitive` is the property everything but secret expiry consults**, not `looksLikePassword`. It is `sensitivityOverride`, or else `looksLikePassword` or a key found in the image's text (`ImageTextFacts.containsSecret`, which knows only PEM private keys and `secretPrefixes`: the character-class rule would flag most screenshots of code). The context menu's "Mark as Sensitive" / "Mark as Not Sensitive" writes the optional `Bool` override, and toggling lands back on `nil` whenever the wanted state matches those combined heuristics, so the field only ever records a disagreement. Marking works on any item, including images and files — the preview popover checks `isSensitive` *before* its type switch for that reason.
 
 With the `hidePasswords` UserDefaults toggle on (default), sensitive items show `••••••••` in the list and "Sensitive content hidden" in the preview popover (which also drops its char count — the length is part of what the mask hides), and are **excluded from search results** via `AppState.searchableItems`: `SearchEngine` matches the real title, so a masked row that survived each keystroke would confirm the secret one character at a time. They can still be pasted. The item editor is deliberately *not* gated — per the item-editor spec, a sensitive item opens in the editor showing its real text.
 
-**Secret expiry** (`secretExpiryMinutes` UserDefaults, 0 = Never, default) removes unpinned sensitive items whose `lastCopiedAt` is older than the setting. `StorageManager.purgeExpiredSecrets(olderThan:)` does the work (pinned by `StorageManagerSecretExpiryTests`); `AppState.loadItems` calls it first, and `AppState.startSecretExpirySweep` runs it every 60s so a secret doesn't outlive its expiry just because the panel stayed closed. It is independent of the hide toggle — hiding is about the screen, expiry is about the disk.
+**Secret expiry** (`secretExpiryMinutes` UserDefaults, 0 = Never, default) removes unpinned items whose `expiresAsSecret` is true and whose `lastCopiedAt` is older than the setting. `expiresAsSecret` is `sensitivityOverride ?? looksLikePassword`, deliberately not `isSensitive`: image text masks an image but must never delete it, or the launch scan would remove old screenshots before the user had seen them flagged. `StorageManager.purgeExpiredSecrets(olderThan:)` does the work (pinned by `StorageManagerSecretExpiryTests`); `AppState.loadItems` calls it first, and `AppState.startSecretExpirySweep` runs it every 60s so a secret doesn't outlive its expiry just because the panel stayed closed. It is independent of the hide toggle — hiding is about the screen, expiry is about the disk.
