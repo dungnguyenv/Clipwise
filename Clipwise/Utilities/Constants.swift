@@ -10,6 +10,7 @@ enum Constants {
     static let hidePasswordsKey = "hidePasswords"
     /// Minutes after which a sensitive item is removed from history; 0 = never.
     static let secretExpiryMinutesKey = "secretExpiryMinutes"
+    static let recognizeImageTextKey = "recognizeImageText"
     static let popupWidthKey = "popupWidth"
     static let popupHeightKey = "popupHeight"
 

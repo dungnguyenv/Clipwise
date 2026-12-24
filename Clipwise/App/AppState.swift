@@ -31,12 +31,13 @@ final class AppState {
     let pasteService: PasteService
     let searchEngine: SearchEngine
     let itemEditService: ItemEditService
+    let textRecognitionService: TextRecognitionService
 
-    /// `storageManager` is for tests. Unit tests host inside the app, where
+    /// Both parameters are for tests. Unit tests host inside the app, where
     /// `ClipwiseApp.body` can still fall back to a bare `AppState()`; opening the real
     /// store there would run test code, and any schema change under test, against the
     /// user's actual history.
-    init(storageManager: StorageManager? = nil) {
+    init(storageManager: StorageManager? = nil, recognizer: ImageTextRecognizing? = nil) {
         let storage = storageManager
             ?? StorageManager(inMemory: NSClassFromString("XCTestCase") != nil)
         let filter = AppFilterService()
@@ -47,6 +48,12 @@ final class AppState {
         self.pasteService = PasteService()
         self.searchEngine = SearchEngine()
         self.itemEditService = ItemEditService(storageManager: storage)
+        self.textRecognitionService = TextRecognitionService(
+            storageManager: storage,
+            recognizer: recognizer ?? HelperImageTextRecognizer(),
+            isEnabled: { UserDefaults.standard.bool(forKey: Constants.recognizeImageTextKey) },
+            isLowPowerMode: { ProcessInfo.processInfo.isLowPowerModeEnabled }
+        )
 
         // Register defaults
         UserDefaults.standard.register(defaults: [
@@ -55,12 +62,21 @@ final class AppState {
             Constants.showDockIconKey: true,
             Constants.hidePasswordsKey: true,
             Constants.secretExpiryMinutesKey: 0,
+            Constants.recognizeImageTextKey: true,
         ])
 
         loadItems()
 
-        clipboardMonitor.onNewItem = { [weak self] _ in
+        clipboardMonitor.onNewItem = { [weak self] item in
             self?.loadItems()
+            self?.textRecognitionService.enqueue(item)
+        }
+        // Even in Low Power Mode, so a cropped screenshot of a key is not left unmasked.
+        itemEditService.onImageSaved = { [weak self] item in
+            self?.textRecognitionService.enqueue(item, evenInLowPowerMode: true)
+        }
+        textRecognitionService.onRecognized = { [weak self] in
+            self?.refreshAfterRecognition()
         }
     }
 
@@ -95,6 +111,20 @@ final class AppState {
 
         // Reset selection
         selectedIndex = 0
+    }
+
+    /// Re-runs the search for a newly recognised image without moving the selection off
+    /// the item it is on: Return pastes the selected row, and the user did nothing to
+    /// change it. Without a query the list does not depend on image text.
+    func refreshAfterRecognition() {
+        guard !searchQuery.isEmpty else { return }
+        let previousIndex = selectedIndex
+        let selectedID = filteredItems.indices.contains(previousIndex) ? filteredItems[previousIndex].id : nil
+
+        applySearch()
+
+        selectedIndex = filteredItems.firstIndex { $0.id == selectedID }
+            ?? min(previousIndex, max(filteredItems.count - 1, 0))
     }
 
     /// The items a non-empty search may match. While "Hide passwords & secrets" is on,

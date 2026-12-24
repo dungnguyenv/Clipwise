@@ -168,6 +168,51 @@ final class ItemEditServiceTests: XCTestCase {
         XCTAssertFalse(item.contents.contains { $0.type == UTType.tiff.identifier })
     }
 
+    /// Without the reset, pixelating a password would leave it searchable.
+    func testImageOverwriteClearsRecognizedTextAndReportsTheItem() throws {
+        let storage = makeStorage()
+        let service = ItemEditService(storageManager: storage)
+        let item = makeTextItem("placeholder", in: storage)
+        item.recognizedText = "secret"
+        var textWhenReported: [String?] = []
+        var reported: [ClipboardItem] = []
+        service.onImageSaved = {
+            reported.append($0)
+            textWhenReported.append($0.recognizedText)
+        }
+
+        try service.save(image: makeImage(width: 8, height: 4), for: item, mode: .overwrite)
+
+        XCTAssertNil(item.recognizedText)
+        XCTAssertFalse(storage.context.hasChanges, "cleared in the same save as the overwrite")
+        XCTAssertEqual(reported, [item])
+        XCTAssertEqual(textWhenReported, [nil])
+    }
+
+    func testImageCopyKeepsTheOriginalsTextAndReportsTheCopy() throws {
+        let storage = makeStorage()
+        let service = ItemEditService(storageManager: storage)
+        let item = makeTextItem("placeholder", in: storage)
+        item.recognizedText = "secret"
+        var reported: [ClipboardItem] = []
+        service.onImageSaved = { reported.append($0) }
+
+        let copy = try service.save(image: makeImage(width: 8, height: 4), for: item, mode: .copy)
+
+        XCTAssertEqual(item.recognizedText, "secret")
+        XCTAssertNil(copy.recognizedText)
+        XCTAssertEqual(reported, [copy])
+    }
+
+    func testTextSaveDoesNotReportAnImage() throws {
+        let storage = makeStorage()
+        let service = ItemEditService(storageManager: storage)
+        let item = makeTextItem("before", in: storage)
+        service.onImageSaved = { _ in XCTFail("not an image") }
+
+        try service.save(text: "after", for: item, mode: .overwrite)
+    }
+
     func testIsEditableRejectsFileItems() throws {
         let storage = makeStorage()
         let item = ClipboardItem(title: "file", contentHash: "h")

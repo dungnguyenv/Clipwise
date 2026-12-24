@@ -38,6 +38,9 @@ final class ItemEditService {
 
     private let storageManager: StorageManager
 
+    /// Called after an image has been saved, with the item now holding it.
+    var onImageSaved: ((ClipboardItem) -> Void)?
+
     init(storageManager: StorageManager) {
         self.storageManager = storageManager
     }
@@ -81,7 +84,9 @@ final class ItemEditService {
         if let tiff = image.tiffRepresentation, tiff.count <= Constants.maxContentSize {
             representations.append((type: UTType.tiff.identifier, data: tiff))
         }
-        return try apply(representations: representations, title: "Image", to: item, mode: mode)
+        let saved = try apply(representations: representations, title: "Image", to: item, mode: mode)
+        onImageSaved?(saved)
+        return saved
     }
 
     // MARK: - Private
@@ -106,6 +111,8 @@ final class ItemEditService {
             }
             item.title = title
             item.contentHash = hash
+            // In this same save: text from before the edit may be what was redacted.
+            item.recognizedText = nil
             item.lastCopiedAt = Date()
             target = item
 
