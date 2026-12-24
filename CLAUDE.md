@@ -182,6 +182,9 @@ the context menu offers "Copy Text from Image".
 - **Stale results.** A result is written only if the item still exists with the same
   `contentHash`, and an image overwrite in the editor clears `recognizedText` in the same
   save. Break either and text the user pixelated becomes searchable again.
+- **Time limits.** The helper's budget is CPU time, not time on the clock: a busy or
+  sleeping Mac must not cut a screenshot short, because what was read is stored for good.
+  The app's 15-minute limit is only for a helper that hangs.
 - **Halting.** One timeout or three failures in a row stop the queue until the next
   launch, so a broken helper can't burn CPU on the whole history. A failed image is not
   retried within a launch.

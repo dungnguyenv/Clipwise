@@ -6,9 +6,10 @@ import SwiftData
 /// first. The queue holds identifiers only and loads an image when its turn comes.
 @MainActor
 final class TextRecognitionService {
-    /// The first run on a Mac prepares the Vision model, which takes over a minute.
-    private static let firstTimeLimit: TimeInterval = 300
-    private static let timeLimit: TimeInterval = 30
+    /// Only for a helper that hangs. The first run on a Mac prepares the Vision model, which
+    /// takes over a minute, and over 5 when the Mac is very busy. The helper itself stops
+    /// after 30 s of CPU time, which can also take minutes on such a Mac.
+    private static let timeLimit: TimeInterval = 900
     private static let maxConsecutiveFailures = 3
 
     private let storageManager: StorageManager
@@ -28,8 +29,6 @@ final class TextRecognitionService {
     /// By content hash, so an edited image gets another try. Forgotten at the next launch.
     private var failedHashes: Set<String> = []
     private var consecutiveFailures = 0
-    /// Whether Vision has run in this launch, and so has its model ready.
-    private var hasSucceeded = false
     /// Set for the rest of this launch, by `stop()` or because the helper looks broken:
     /// carrying on would burn CPU on every image in the history.
     private var isHalted = false
@@ -107,13 +106,10 @@ final class TextRecognitionService {
             return
         }
 
-        let outcome = await recognizer.recognize(
-            imageData, timeout: hasSucceeded ? Self.timeLimit : Self.firstTimeLimit
-        )
+        let outcome = await recognizer.recognize(imageData, timeout: Self.timeLimit)
 
         switch outcome {
         case .text(let text):
-            hasSucceeded = true
             consecutiveFailures = 0
             store(String(text.prefix(Constants.maxRecognizedTextLength)), for: id, hash: hash)
         case .unreadableImage:

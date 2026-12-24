@@ -35,7 +35,7 @@ final class ImageTextRecognizerTests: XCTestCase {
 
     func testReadsVietnameseAndEnglishText() async throws {
         // The first run on a machine prepares the Vision model, which can take over a minute.
-        executionTimeAllowance = 330
+        executionTimeAllowance = 930
         let png = try makePNG {
             "Lịch sử clipboard invoice 1042".draw(at: NSPoint(x: 80, y: 400), withAttributes: [
                 .font: NSFont.systemFont(ofSize: 48),
@@ -43,7 +43,7 @@ final class ImageTextRecognizerTests: XCTestCase {
             ])
         }
 
-        let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 300)
+        let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 900)
 
         guard case .text(let text) = outcome else { return XCTFail("\(outcome)") }
         XCTAssertTrue(text.contains("Lịch sử"), text)
@@ -51,8 +51,8 @@ final class ImageTextRecognizerTests: XCTestCase {
     }
 
     func testImageWithoutTextGivesEmptyText() async throws {
-        executionTimeAllowance = 330
-        let outcome = await HelperImageTextRecognizer().recognize(try makePNG(), timeout: 300)
+        executionTimeAllowance = 930
+        let outcome = await HelperImageTextRecognizer().recognize(try makePNG(), timeout: 900)
 
         XCTAssertEqual(outcome, .text(""))
     }
@@ -61,7 +61,7 @@ final class ImageTextRecognizerTests: XCTestCase {
     /// let three copied colour swatches halt recognition for the rest of the launch, and
     /// counting it as text would claim the Vision model is ready when it never ran.
     func testTinyImageIsUnreadable() async throws {
-        let outcome = await HelperImageTextRecognizer().recognize(try makePNG(width: 1, height: 1), timeout: 300)
+        let outcome = await HelperImageTextRecognizer().recognize(try makePNG(width: 1, height: 1), timeout: 900)
 
         XCTAssertEqual(outcome, .unreadableImage)
     }
@@ -69,7 +69,7 @@ final class ImageTextRecognizerTests: XCTestCase {
     /// Given a whole 4K screenshot, Vision reports no error and finds next to nothing.
     /// Every line must come back once and in one piece, wherever the reader split the image.
     func testReadsEveryLineOfLargeScreenshots() async throws {
-        executionTimeAllowance = 330
+        executionTimeAllowance = 930
         for (width, height) in [(3840, 2160), (1280, 4000)] {
             let lines = (0..<(height / 60 - 1)).map { "Line \($0 + 1000) invoice total quantity server payment" }
             let png = try makePNG(width: width, height: height) {
@@ -83,7 +83,7 @@ final class ImageTextRecognizerTests: XCTestCase {
                 }
             }
 
-            let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 300)
+            let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 900)
 
             guard case .text(let text) = outcome else { return XCTFail("\(outcome)") }
             let read = text.components(separatedBy: "\n")
@@ -98,7 +98,7 @@ final class ImageTextRecognizerTests: XCTestCase {
     /// reports a few lines of junk ("OAU! SELLM") or nothing. The 1400×1400 page here is one
     /// as a whole; the 1600×1600 one loses its second column.
     func testReadsPagesVisionTakesForUpsideDown() async throws {
-        executionTimeAllowance = 330
+        executionTimeAllowance = 930
         struct Page {
             let width, height, fontSize, left, top, columns, firstNumber: Int
         }
@@ -126,7 +126,7 @@ final class ImageTextRecognizerTests: XCTestCase {
                 }
             }
 
-            let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 300)
+            let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 900)
 
             guard case .text(let text) = outcome else { return XCTFail("\(outcome)") }
             let read = Set(text.split(whereSeparator: \.isWhitespace).map(String.init))
@@ -141,7 +141,7 @@ final class ImageTextRecognizerTests: XCTestCase {
     /// than the tiles overlap. Wherever it lies, it must come back whole enough to mask the
     /// image, and on one line.
     func testKeysAcrossASeamAreStillRecognizedAsSecrets() async throws {
-        executionTimeAllowance = 330
+        executionTimeAllowance = 930
         // Made up, not real keys.
         let keys = [
             "OPENAI_API_KEY=sk-proj-Ab3dEf6hIj9kLmN0pQrStUvWxYz12345",
@@ -157,7 +157,7 @@ final class ImageTextRecognizerTests: XCTestCase {
             }
         }
 
-        let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 300)
+        let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 900)
 
         guard case .text(let text) = outcome else { return XCTFail("\(outcome)") }
         let lines = text.components(separatedBy: "\n")
@@ -166,7 +166,7 @@ final class ImageTextRecognizerTests: XCTestCase {
     }
 
     func testReadsTextOnATransparentBackground() async throws {
-        executionTimeAllowance = 330
+        executionTimeAllowance = 930
         for shade in [0.0, 1.0] {
             let png = try makePNG(background: nil) {
                 "invoice 1042".draw(at: NSPoint(x: 80, y: 400), withAttributes: [
@@ -175,14 +175,14 @@ final class ImageTextRecognizerTests: XCTestCase {
                 ])
             }
 
-            let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 300)
+            let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 900)
 
             XCTAssertEqual(outcome, .text("invoice 1042"), "shade \(shade)")
         }
     }
 
     func testBytesThatAreNotAnImageAreUnreadable() async {
-        let outcome = await HelperImageTextRecognizer().recognize(Data("garbage".utf8), timeout: 300)
+        let outcome = await HelperImageTextRecognizer().recognize(Data("garbage".utf8), timeout: 900)
 
         XCTAssertEqual(outcome, .unreadableImage)
     }

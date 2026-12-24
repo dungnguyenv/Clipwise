@@ -13,21 +13,22 @@ private let verticalOverlap = 200
 /// Wider, so that a long key cut by both tiles' edges keeps enough characters in one of them
 /// to be recognised as a secret.
 private let horizontalOverlap = 320
-/// The app allows 30 s and takes a timeout to mean the helper is broken. Stopping early
-/// keeps the top of a gigantic image instead.
-private let timeBudget: TimeInterval = 20
+/// Seconds of CPU time, after which the rest of a gigantic image is left unread. Not time on
+/// the clock: what is read by then is stored for good, so a Mac that is busy or goes to
+/// sleep must not cut an ordinary screenshot short.
+private let cpuBudget = 30.0
 
 /// The image's text, one line per line, in reading order.
 func readText(in image: CGImage) throws -> String {
     let columns = spans(covering: image.width, overlap: horizontalOverlap)
     let rows = spans(covering: image.height, overlap: verticalOverlap)
     var lines: [Fragment] = []
-    var deadline: Date?
+    var cpuLimit: Double?
 
     for row in rows {
         var rowLines: [Fragment] = []
         for column in columns {
-            if let deadline, Date() > deadline { break }
+            if let cpuLimit, cpuTime() > cpuLimit { break }
             for fragment in try readTile(of: image, column: column, row: row) {
                 if let index = rowLines.firstIndex(where: { $0.continues(into: fragment) }) {
                     rowLines[index].append(fragment)
@@ -37,11 +38,16 @@ func readText(in image: CGImage) throws -> String {
                 }
             }
             // Counted from here because the first request on a Mac can take over a minute.
-            if deadline == nil { deadline = Date(timeIntervalSinceNow: timeBudget) }
+            if cpuLimit == nil { cpuLimit = cpuTime() + cpuBudget }
         }
         lines += rowLines
     }
     return lines.map(\.text).joined(separator: "\n")
+}
+
+/// Seconds of CPU time this process has used, on all threads.
+private func cpuTime() -> Double {
+    Double(clock_gettime_nsec_np(CLOCK_PROCESS_CPUTIME_ID)) / 1e9
 }
 
 // MARK: - Tiles

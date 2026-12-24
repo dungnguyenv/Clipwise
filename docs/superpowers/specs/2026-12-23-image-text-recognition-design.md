@@ -145,8 +145,10 @@ recognised and so not masked, the same as any other new image while the feature 
 - An image Vision cannot decode is stored as `""`, so it is not tried again.
 - A crash, non-zero exit, malformed output or timeout leaves `nil` and is not retried
   for that image until the next app launch. Logs never include recognised content.
-- The time limit is 300 s until the helper has succeeded once in this launch, because
-  the first run takes over a minute on a fast Mac. After that it is 30 s.
+- The time limit is 15 minutes. The first run takes over a minute on a fast Mac and took
+  over 5 on one at a load of 200, where later images also took ten times the usual. (This
+  was 300 s for the first run and 30 s after it, which such a Mac exceeded.)
+- The helper stops reading a gigantic image after 30 s of CPU time and returns what it has.
 - **The whole queue stops until the next launch after one timeout, or after three
   failures in a row.** Otherwise a broken helper would burn CPU on up to 1,000 images.
 - Quitting the app terminates a running helper.

@@ -298,24 +298,15 @@ final class TextRecognitionServiceTests: XCTestCase {
 
     // MARK: - Limits
 
-    func testTimeLimitDropsOnceTheHelperHasSucceeded() async {
+    /// A timeout halts the queue, so the limit must outlast a Mac that is only busy: one at
+    /// a load of 200 took over 5 minutes for the first image, and ten times the usual after.
+    func testEveryImageGetsATimeLimitThatOutlastsABusyMac() async {
         let fake = FakeRecognizer([.failed, .text("x")])
         let service = makeService(fake)
         enqueueImages(1...3, in: service)
         await service.waitUntilIdle()
 
-        XCTAssertEqual(fake.calls.map(\.timeout), [300, 300, 30])
-    }
-
-    /// The helper rejects such an image before running Vision, so the slow first run is
-    /// still to come. Under the short limit it would time out and halt the queue.
-    func testAnUnreadableImageDoesNotShortenTheTimeLimit() async {
-        let fake = FakeRecognizer([.unreadableImage])
-        let service = makeService(fake)
-        enqueueImages(1...2, in: service)
-        await service.waitUntilIdle()
-
-        XCTAssertEqual(fake.calls.map(\.timeout), [300, 300])
+        XCTAssertEqual(fake.calls.map(\.timeout), [900, 900, 900])
     }
 
     func testAnUnreadableImageResetsTheFailureCount() async {
