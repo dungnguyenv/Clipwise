@@ -3,7 +3,8 @@ import Foundation
 enum RecognitionOutcome: Equatable {
     /// Empty when the image holds no text.
     case text(String)
-    /// The bytes are not an image that can be decoded; trying again cannot help.
+    /// Not an image that can be decoded, or too small to hold text; trying again cannot
+    /// help. Vision was not run, so this says nothing about whether its model is ready.
     case unreadableImage
     case failed
     case timedOut

@@ -7,7 +7,7 @@ struct OCRResponse: Codable {
 }
 
 enum OCRExitCode {
-    /// stdin held no image Vision could be given; retrying cannot help. Every other
-    /// non-zero status is a failure that might not repeat.
+    /// stdin held no image Vision could be given, so it was not run; retrying cannot help.
+    /// Every other non-zero status is a failure that might not repeat.
     static let unreadableImage: Int32 = 2
 }
