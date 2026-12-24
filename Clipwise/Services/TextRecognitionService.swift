@@ -28,6 +28,7 @@ final class TextRecognitionService {
     /// By content hash, so an edited image gets another try. Forgotten at the next launch.
     private var failedHashes: Set<String> = []
     private var consecutiveFailures = 0
+    /// Whether Vision has run in this launch, and so has its model ready.
     private var hasSucceeded = false
     /// Set for the rest of this launch, by `stop()` or because the helper looks broken:
     /// carrying on would burn CPU on every image in the history.
@@ -112,10 +113,11 @@ final class TextRecognitionService {
 
         switch outcome {
         case .text(let text):
-            noteSuccess()
+            hasSucceeded = true
+            consecutiveFailures = 0
             store(String(text.prefix(Constants.maxRecognizedTextLength)), for: id, hash: hash)
         case .unreadableImage:
-            noteSuccess()
+            consecutiveFailures = 0
             store("", for: id, hash: hash)
         case .failed:
             failedHashes.insert(hash)
@@ -135,11 +137,6 @@ final class TextRecognitionService {
               let data = item.imageData
         else { return nil }
         return (data, item.contentHash)
-    }
-
-    private func noteSuccess() {
-        hasSucceeded = true
-        consecutiveFailures = 0
     }
 
     private func halt(_ reason: String) {

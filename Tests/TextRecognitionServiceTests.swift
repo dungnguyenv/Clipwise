@@ -299,15 +299,32 @@ final class TextRecognitionServiceTests: XCTestCase {
     // MARK: - Limits
 
     func testTimeLimitDropsOnceTheHelperHasSucceeded() async {
-        for success in [RecognitionOutcome.text("x"), .unreadableImage] {
-            storage = StorageManager(inMemory: true)
-            let fake = FakeRecognizer([.failed, success])
-            let service = makeService(fake)
-            enqueueImages(1...3, in: service)
-            await service.waitUntilIdle()
+        let fake = FakeRecognizer([.failed, .text("x")])
+        let service = makeService(fake)
+        enqueueImages(1...3, in: service)
+        await service.waitUntilIdle()
 
-            XCTAssertEqual(fake.calls.map(\.timeout), [300, 300, 30], "\(success)")
-        }
+        XCTAssertEqual(fake.calls.map(\.timeout), [300, 300, 30])
+    }
+
+    /// The helper rejects such an image before running Vision, so the slow first run is
+    /// still to come. Under the short limit it would time out and halt the queue.
+    func testAnUnreadableImageDoesNotShortenTheTimeLimit() async {
+        let fake = FakeRecognizer([.unreadableImage])
+        let service = makeService(fake)
+        enqueueImages(1...2, in: service)
+        await service.waitUntilIdle()
+
+        XCTAssertEqual(fake.calls.map(\.timeout), [300, 300])
+    }
+
+    func testAnUnreadableImageResetsTheFailureCount() async {
+        let fake = FakeRecognizer([.failed, .failed, .unreadableImage, .failed, .failed])
+        let service = makeService(fake)
+        enqueueImages(1...6, in: service)
+        await service.waitUntilIdle()
+
+        XCTAssertEqual(fake.calls.count, 6)
     }
 
     func testOneTimeoutHaltsTheQueue() async {
