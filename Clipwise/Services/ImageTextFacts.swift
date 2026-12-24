@@ -50,7 +50,8 @@ final class ImageTextFacts {
     /// classes" rule was written for one copied token and would flag most screenshots of
     /// code. Here only a PEM private key or a known token prefix counts.
     private static func containsSecret(_ text: String) -> Bool {
-        if text.contains("-----BEGIN"), text.contains("PRIVATE KEY") { return true }
+        // Not the full `-----BEGIN`: Vision drops or merges dashes in most screenshots.
+        if text.range(of: "BEGIN[A-Z0-9 ]*PRIVATE ?KEY", options: .regularExpression) != nil { return true }
         return text
             .split { $0.isWhitespace || tokenSeparators.contains($0) }
             .contains { token in

@@ -31,10 +31,19 @@ final class ImageTextFactsTests: XCTestCase {
         }
     }
 
+    /// Vision drops or merges dashes in most dark-terminal screenshots of a key.
+    func testPrivateKeysAreCaughtHoweverTheDashesWereRead() {
+        for text in ["-BEGIN RSA PRIVATE KEY-", "--BEGIN OPENSSH PRIVATE KEY--", "—BEGIN PRIVATE KEY—",
+                     "$ cat id\n- ----BEGIN EC PRIVATE KEY", "-----BEGIN PGP PRIVATE KEY BLOCK-----"] {
+            XCTAssertTrue(ImageTextFacts.facts(for: text).containsSecret, text)
+        }
+    }
+
     func testOrdinaryScreenshotsAreNotFlagged() {
         for text in ["let x1 = Foo_Bar(baz: 42)!", "sk-learn 1.5", "ssh-rsa AAAAB3NzaC1yc2E",
                      "-----BEGIN CERTIFICATE-----", "https://shop.example/sk-sk/kosik",
-                     "node_modules/npm_config/index.js"] {
+                     "node_modules/npm_config/index.js", "-BEGIN PUBLIC KEY-",
+                     "To begin, generate a private key", "BEGIN\nPRIVATE KEY"] {
             XCTAssertFalse(ImageTextFacts.facts(for: text).containsSecret, text)
         }
     }
