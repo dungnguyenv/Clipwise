@@ -175,9 +175,10 @@ the context menu offers "Copy Text from Image".
 - **Vision fails silently on large or dense images.** Given a whole 4K screenshot it can
   return almost nothing with no error, and at any size it can take a page or one column
   for upside down and return junk. `TextReader` therefore reads tiles, rejoins lines cut
-  at a seam, and rereads a tile in halves when it came back blank or with an upside-down
-  line. The numbers and that rule were measured; before changing them, rerun
-  `ImageTextRecognizerTests`, whose pages reproduce each failure exactly.
+  at a seam (a key must survive that, or the image is not masked), and rereads a tile in
+  halves when it came back blank or with an upside-down line. The numbers and that rule were
+  measured; before changing them, rerun `ImageTextRecognizerTests`, whose pages reproduce
+  each failure exactly.
 - **Stale results.** A result is written only if the item still exists with the same
   `contentHash`, and an image overwrite in the editor clears `recognizedText` in the same
   save. Break either and text the user pixelated becomes searchable again.

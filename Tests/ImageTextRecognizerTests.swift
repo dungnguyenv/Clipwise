@@ -137,6 +137,34 @@ final class ImageTextRecognizerTests: XCTestCase {
         }
     }
 
+    /// The reader splits this image at x = 1440, and a key with its name is one word longer
+    /// than the tiles overlap. Wherever it lies, it must come back whole enough to mask the
+    /// image, and on one line.
+    func testKeysAcrossASeamAreStillRecognizedAsSecrets() async throws {
+        executionTimeAllowance = 330
+        // Made up, not real keys.
+        let keys = [
+            "OPENAI_API_KEY=sk-proj-Ab3dEf6hIj9kLmN0pQrStUvWxYz12345",
+            "GITHUB_TOKEN=ghp_Ab3dEf6hIj9kLmN0pQrStUvWxYz123456789",
+        ]
+        let rows = 26
+        let png = try makePNG(width: 2880, height: 1560) {
+            for row in 0..<rows {
+                "\(keys[row % 2]) row".draw(at: NSPoint(x: 640 + row * 36, y: 1500 - row * 58), withAttributes: [
+                    .font: NSFont.monospacedSystemFont(ofSize: 26, weight: .regular),
+                    .foregroundColor: NSColor(deviceRed: 0.1, green: 0.1, blue: 0.1, alpha: 1),
+                ])
+            }
+        }
+
+        let outcome = await HelperImageTextRecognizer().recognize(png, timeout: 300)
+
+        guard case .text(let text) = outcome else { return XCTFail("\(outcome)") }
+        let lines = text.components(separatedBy: "\n")
+        XCTAssertEqual(lines.count, rows, text)
+        XCTAssertEqual(lines.filter { !ImageTextFacts.facts(for: $0).containsSecret }, [])
+    }
+
     func testReadsTextOnATransparentBackground() async throws {
         executionTimeAllowance = 330
         for shade in [0.0, 1.0] {
