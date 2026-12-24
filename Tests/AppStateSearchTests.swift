@@ -57,4 +57,37 @@ final class AppStateSearchTests: XCTestCase {
 
         XCTAssertEqual(searchable.map(\.id), [unmarkedSecret.id])
     }
+
+    private func makeImage(_ recognizedText: String, in storage: StorageManager) -> ClipboardItem {
+        let item = ClipboardItem(title: "Image", contentHash: "hash-\(recognizedText)")
+        item.contents = [ClipboardItemContent(type: UTType.png.identifier, value: Data([1]))]
+        item.recognizedText = recognizedText
+        storage.context.insert(item)
+        return item
+    }
+
+    func testSearchableItemsDropAnImageWhoseTextHoldsAKey() {
+        let storage = StorageManager(inMemory: true)
+        let invoice = makeImage("invoice #1042", in: storage)
+        let key = makeImage("ghp_" + String(repeating: "a1", count: 12), in: storage)
+
+        XCTAssertEqual(AppState.searchableItems([invoice, key], hidePasswords: true).map(\.id), [invoice.id])
+        XCTAssertEqual(AppState.searchableItems([invoice, key], hidePasswords: false).map(\.id), [invoice.id, key.id])
+    }
+
+    func testMatchSnippetsFollowTheQuery() {
+        let storage = StorageManager(inMemory: true)
+        let image = makeImage("invoice #1042", in: storage)
+        let state = AppState(storageManager: storage)
+        XCTAssertEqual(state.matchSnippets, [:])
+
+        // A query every search mode finds: the test host shares the user's own settings.
+        state.searchQuery = "1042"
+        state.applySearch()
+        XCTAssertEqual(state.matchSnippets, [image.id: "invoice #1042"])
+
+        state.searchQuery = ""
+        state.applySearch()
+        XCTAssertEqual(state.matchSnippets, [:])
+    }
 }

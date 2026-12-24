@@ -6,11 +6,16 @@ import Foundation
 final class ImageTextFacts {
     /// The text as `fold` leaves it; compare it with a folded query.
     let searchable: String
+    /// What to cut snippets from: the original text, or `searchable` in the rare case
+    /// where folding changed the character count and offsets would no longer line up.
+    let displayText: String
     /// Whether the text holds a private key or a token with a known secret prefix.
     let containsSecret: Bool
 
     private init(text: String) {
-        searchable = Self.fold(text)
+        let searchable = Self.fold(text)
+        self.searchable = searchable
+        displayText = searchable.count == text.count ? text : searchable
         containsSecret = Self.containsSecret(text)
     }
 

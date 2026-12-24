@@ -7,6 +7,8 @@ final class AppState {
     var items: [ClipboardItem] = []
     var searchQuery: String = ""
     var filteredItems: [ClipboardItem] = []
+    /// For rows found through their image's text, the text around the match.
+    private(set) var matchSnippets: [UUID: String] = [:]
     var selectedIndex: Int = 0
     var isPanelVisible: Bool = false
     var hoveredItemID: UUID?
@@ -73,6 +75,7 @@ final class AppState {
         let modeString = UserDefaults.standard.string(forKey: Constants.searchModeKey) ?? SearchMode.mixed.rawValue
         let mode = SearchMode(rawValue: modeString) ?? .mixed
 
+        var snippets: [UUID: String] = [:]
         if searchQuery.isEmpty {
             // Show pinned items first, then by date
             filteredItems = items.sorted { lhs, rhs in
@@ -84,7 +87,11 @@ final class AppState {
             let searchable = Self.searchableItems(items, hidePasswords: hidePasswords)
             let results = searchEngine.search(query: searchQuery, in: searchable, mode: mode)
             filteredItems = results.map(\.item)
+            for result in results {
+                snippets[result.id] = result.snippet
+            }
         }
+        matchSnippets = snippets
 
         // Reset selection
         selectedIndex = 0
