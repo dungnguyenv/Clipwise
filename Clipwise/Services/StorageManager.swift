@@ -151,9 +151,10 @@ final class StorageManager {
     // MARK: - Secret Expiry
 
     /// Deletes unpinned sensitive items last copied before `cutoff`; returns how many.
-    /// Sensitivity (`ClipboardItem.isSensitive`) is the heuristic plus any manual
-    /// override — computed, not stored — so the predicate can only narrow by date and
-    /// pin state and the sensitivity check runs on the fetched candidates. Pinned items
+    /// The rule (`ClipboardItem.expiresAsSecret`) is computed, not stored, so the
+    /// predicate can only narrow by date and pin state and the check runs on the fetched
+    /// candidates. It is not `isSensitive`: a key found in an image's text masks the
+    /// image but never deletes it. Pinned items
     /// are exempt for the same reason they are exempt from the history limit: pinning
     /// is the user saying "keep this".
     @discardableResult
@@ -162,7 +163,7 @@ final class StorageManager {
             predicate: #Predicate { $0.lastCopiedAt < cutoff && !$0.isPinned }
         )
         guard let candidates = try? context.fetch(descriptor) else { return 0 }
-        let expired = candidates.filter(\.isSensitive)
+        let expired = candidates.filter(\.expiresAsSecret)
         guard !expired.isEmpty else { return 0 }
         for item in expired {
             context.delete(item)

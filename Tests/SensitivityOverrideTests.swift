@@ -84,4 +84,33 @@ final class SensitivityOverrideTests: XCTestCase {
         image.toggleSensitivityOverride()
         XCTAssertTrue(image.isSensitive, "a screenshot of a secret is still a secret")
     }
+
+    func testImageTextHoldingAKeyIsSensitiveAndTheOverrideSticks() {
+        let storage = StorageManager(inMemory: true)
+        let image = ClipboardItem(title: "Image", contentHash: "hash-image")
+        image.contents = [
+            ClipboardItemContent(type: UTType.png.identifier, value: Data([0x89, 0x50, 0x4E, 0x47]))
+        ]
+        image.recognizedText = "OPENAI_API_KEY=sk-" + String(repeating: "a1", count: 12)
+        storage.context.insert(image)
+
+        XCTAssertTrue(image.isSensitive)
+
+        image.toggleSensitivityOverride()
+        XCTAssertFalse(image.isSensitive)
+        XCTAssertEqual(image.sensitivityOverride, false)
+
+        image.toggleSensitivityOverride()
+        XCTAssertTrue(image.isSensitive)
+        XCTAssertNil(image.sensitivityOverride)
+    }
+
+    func testImageTextFactsAreNilUntilThereIsText() {
+        let image = ClipboardItem(title: "Image", contentHash: "hash-image")
+        XCTAssertNil(image.imageTextFacts)
+        image.recognizedText = ""
+        XCTAssertNil(image.imageTextFacts)
+        image.recognizedText = "invoice"
+        XCTAssertEqual(image.imageTextFacts?.searchable, "invoice")
+    }
 }

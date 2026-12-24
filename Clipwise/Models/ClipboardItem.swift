@@ -16,7 +16,7 @@ final class ClipboardItem {
     var sourceAppName: String?
     var contentHash: String  // SHA256 hash for duplicate detection
 
-    /// Manual override of `looksLikePassword`, set from the row's context menu. `nil`
+    /// Manual override of the secret heuristics, set from the row's context menu. `nil`
     /// means "use the heuristic". Optional on purpose: it was added after the app
     /// shipped, and an optional attribute is a lightweight migration SwiftData performs
     /// in place (pinned by `SchemaMigrationTests`) — a non-optional one would have sent
@@ -77,6 +77,12 @@ final class ClipboardItem {
         imageData.flatMap(NSImage.init(data:))
     }
 
+    /// `nil` until recognition has found some text.
+    var imageTextFacts: ImageTextFacts? {
+        guard let recognizedText, !recognizedText.isEmpty else { return nil }
+        return ImageTextFacts.facts(for: recognizedText)
+    }
+
     var fileURLs: [URL] {
         contents
             .filter { $0.type == UTType.fileURL.identifier }
@@ -90,10 +96,22 @@ final class ClipboardItem {
 
     // MARK: - Password Detection
 
-    /// What the list, the preview, search exclusion and secret expiry all treat as
-    /// sensitive: the manual override when one is set, the heuristic otherwise.
+    /// What the list, the preview and search exclusion all treat as sensitive: the manual
+    /// override when one is set, the heuristics otherwise. Secret expiry does not use
+    /// this; see `expiresAsSecret`.
     var isSensitive: Bool {
+        sensitivityOverride ?? looksSensitive
+    }
+
+    /// What secret expiry may delete: like `isSensitive`, but image text has no say.
+    /// Otherwise the launch scan would delete old screenshots within a minute of reading
+    /// them, before the user had seen them flagged.
+    var expiresAsSecret: Bool {
         sensitivityOverride ?? looksLikePassword
+    }
+
+    private var looksSensitive: Bool {
+        looksLikePassword || imageTextFacts?.containsSecret == true
     }
 
     /// Flips `isSensitive`. Lands back on `nil` whenever the wanted state is what the
@@ -101,7 +119,7 @@ final class ClipboardItem {
     /// redundant override behind — the override only ever records a disagreement.
     func toggleSensitivityOverride() {
         let wanted = !isSensitive
-        sensitivityOverride = wanted == looksLikePassword ? nil : wanted
+        sensitivityOverride = wanted == looksSensitive ? nil : wanted
     }
 
     /// Heuristic: does this item's plain text look like a password or secret?
@@ -118,7 +136,7 @@ final class ClipboardItem {
     /// that is two character classes, which the rule alone never flags. Checked after
     /// the shape guard (single line, no spaces, 8–128 chars) but before the exclusions,
     /// so `sk-...` still wins when its body happens to contain "@" or end in ".dev".
-    private static let secretPrefixes: [String] = [
+    static let secretPrefixes: [String] = [
         // OpenAI / Anthropic / Stripe
         "sk-", "pk-", "sk_live_", "sk_test_", "rk_live_", "rk_test_",
         // GitHub / GitLab

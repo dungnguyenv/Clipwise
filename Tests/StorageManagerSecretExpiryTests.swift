@@ -100,4 +100,25 @@ final class StorageManagerSecretExpiryTests: XCTestCase {
 
         XCTAssertEqual(storage.purgeExpiredSecrets(olderThan: fiveMinutesAgo), 0)
     }
+
+    /// If expiry followed image text, the launch scan would delete old screenshots within
+    /// a minute of reading them, before the user had seen them flagged.
+    func testImageTextNeverExpiresAnImageButAManualMarkDoes() {
+        let storage = StorageManager(inMemory: true)
+        for (title, override) in [("flagged by text", nil), ("marked by hand", true)] as [(String, Bool?)] {
+            let image = ClipboardItem(title: title, contentHash: "hash-\(title)")
+            image.lastCopiedAt = Date(timeIntervalSinceNow: -600)
+            image.sensitivityOverride = override
+            image.recognizedText = "sk-" + String(repeating: "a1", count: 12)
+            image.contents = [ClipboardItemContent(type: UTType.png.identifier, value: Data([1, 2, 3]))]
+            storage.context.insert(image)
+            XCTAssertTrue(image.isSensitive, title)
+        }
+        try? storage.context.save()
+
+        let removed = storage.purgeExpiredSecrets(olderThan: fiveMinutesAgo)
+
+        XCTAssertEqual(removed, 1)
+        XCTAssertEqual(remainingTitles(in: storage), ["flagged by text"])
+    }
 }
