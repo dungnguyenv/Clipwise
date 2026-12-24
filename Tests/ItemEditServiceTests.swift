@@ -204,6 +204,71 @@ final class ItemEditServiceTests: XCTestCase {
         XCTAssertEqual(reported, [copy])
     }
 
+    /// The new image may still show the key, and nothing knows until it has been read.
+    func testAnEditedImageStaysMaskedWhenItsTextHeldAKey() throws {
+        for mode in [ItemEditService.SaveMode.overwrite, .copy] {
+            let storage = makeStorage()
+            let service = ItemEditService(storageManager: storage)
+            let item = makeTextItem("placeholder", in: storage)
+            item.recognizedText = "sk-" + String(repeating: "a1", count: 12)
+
+            let saved = try service.save(image: makeImage(width: 8, height: 4), for: item, mode: mode)
+
+            XCTAssertNil(saved.recognizedText, "\(mode)")
+            XCTAssertTrue(saved.isSensitive, "\(mode)")
+            XCTAssertFalse(saved.expiresAsSecret, "\(mode): image text must never delete an image")
+            XCTAssertFalse(storage.context.hasChanges, "\(mode): masked in the same save")
+
+            let again = try service.save(image: makeImage(width: 4, height: 4), for: saved, mode: mode)
+            XCTAssertTrue(again.isSensitive, "\(mode): edited again before it was read")
+
+            again.toggleSensitivityOverride()
+            XCTAssertFalse(again.isSensitive, "\(mode): can still be unmarked by hand")
+        }
+    }
+
+    func testAnEditedImageIsNotMaskedWithoutAReason() throws {
+        for mode in [ItemEditService.SaveMode.overwrite, .copy] {
+            let storage = makeStorage()
+            let service = ItemEditService(storageManager: storage)
+            let plain = makeTextItem("placeholder", in: storage)
+            plain.recognizedText = "invoice"
+            let unmarked = makeTextItem("placeholder", in: storage)
+            unmarked.recognizedText = "sk-" + String(repeating: "a1", count: 12)
+            unmarked.sensitivityOverride = false
+
+            for item in [plain, unmarked] {
+                let saved = try service.save(image: makeImage(width: 8, height: 4), for: item, mode: mode)
+                XCTAssertFalse(saved.isSensitive, "\(mode)")
+            }
+        }
+    }
+
+    func testACopyKeepsASensitiveMarkSetByHand() throws {
+        let storage = makeStorage()
+        let service = ItemEditService(storageManager: storage)
+        let item = makeTextItem("before", in: storage)
+        item.sensitivityOverride = true
+
+        let text = try service.save(text: "after", for: item, mode: .copy)
+        let image = try service.save(image: makeImage(width: 8, height: 4), for: item, mode: .copy)
+
+        XCTAssertEqual(text.sensitivityOverride, true)
+        XCTAssertEqual(image.sensitivityOverride, true)
+    }
+
+    /// The copy's text is new, so the heuristic judges it afresh.
+    func testACopyDropsANotSensitiveMark() throws {
+        let storage = makeStorage()
+        let service = ItemEditService(storageManager: storage)
+        let item = makeTextItem("before", in: storage)
+        item.sensitivityOverride = false
+
+        let copy = try service.save(text: "sk-" + String(repeating: "a1", count: 12), for: item, mode: .copy)
+
+        XCTAssertTrue(copy.isSensitive)
+    }
+
     func testTextSaveDoesNotReportAnImage() throws {
         let storage = makeStorage()
         let service = ItemEditService(storageManager: storage)

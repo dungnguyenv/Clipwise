@@ -29,6 +29,11 @@ final class ClipboardItem {
     /// characters. Optional for the same migration reason as `sensitivityOverride`.
     var recognizedText: String?
 
+    /// `true` for an image edited while it was masked, until its new text has been read:
+    /// it may still show the key. Not `sensitivityOverride`, which would let secret expiry
+    /// delete it. Optional for the same migration reason.
+    var maskedUntilRead: Bool?
+
     @Relationship(deleteRule: .cascade, inverse: \ClipboardItemContent.item)
     var contents: [ClipboardItemContent] = []
 
@@ -111,7 +116,13 @@ final class ClipboardItem {
     }
 
     private var looksSensitive: Bool {
-        looksLikePassword || imageTextFacts?.containsSecret == true
+        looksLikePassword || imageTextFacts?.containsSecret == true || maskedUntilRead == true
+    }
+
+    /// Whether an edited version of this image starts out masked. False when only a manual
+    /// mark says so, because the mark itself carries over.
+    var masksEditedImage: Bool {
+        isSensitive && looksSensitive
     }
 
     /// Flips `isSensitive`. Lands back on `nil` whenever the wanted state is what the

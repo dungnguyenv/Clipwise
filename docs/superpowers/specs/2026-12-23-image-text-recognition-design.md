@@ -136,9 +136,14 @@ item still exists and the hash is unchanged.
 then queues the item again.** Without this, pixelating a password would leave it
 searchable. Saving as a copy creates an item with `nil`, which is queued normally.
 
-An image just saved from the editor is recognised even in Low Power Mode, so a cropped
-screenshot of a key is not left unmasked for long. With the setting off it is not
-recognised and so not masked, the same as any other new image while the feature is off.
+**An image edited while masked stays masked until its new text has been read**, as an
+overwrite or a copy, because it may still show the key. `maskedUntilRead: Bool?` records
+this in the same save; only a successful read clears it, so the image stays masked if
+recognition is off, halted or fails. It does not make the image expire, and "Mark as Not
+Sensitive" still lifts it. A "Mark as Sensitive" set by hand carries over to a copy.
+
+An image just saved from the editor is recognised even in Low Power Mode, so it does not
+stay masked, or unmasked, longer than it has to.
 
 ### Failure
 

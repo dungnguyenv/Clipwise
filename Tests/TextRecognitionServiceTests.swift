@@ -179,6 +179,28 @@ final class TextRecognitionServiceTests: XCTestCase {
         XCTAssertNil(failed.recognizedText)
     }
 
+    /// An edited image that was masked is shown again only once its new text is known.
+    func testOnlyReadTextLiftsTheMaskOfAnEditedImage() async throws {
+        let key = "sk-" + String(repeating: "a1", count: 12)
+        let cases: [(outcome: RecognitionOutcome, staysMasked: Bool)] = [
+            (.text("invoice"), false), (.text(""), false), (.text(key), true),
+            (.unreadableImage, true), (.failed, true), (.timedOut, true),
+        ]
+        for (outcome, staysMasked) in cases {
+            let item = makeImage(1)
+            item.recognizedText = key
+            let image = NSImage(size: NSSize(width: 4, height: 4), flipped: false) { $0.fill(); return true }
+            let saved = try ItemEditService(storageManager: storage).save(image: image, for: item, mode: .copy)
+            let service = makeService(FakeRecognizer([outcome]))
+
+            service.enqueue(saved)
+            await service.waitUntilIdle()
+
+            XCTAssertEqual(saved.isSensitive, staysMasked, "\(outcome)")
+            XCTAssertFalse(storage.context.hasChanges, "\(outcome)")
+        }
+    }
+
     func testResultIsDroppedWhenTheItemIsDeletedMeanwhile() async {
         let item = makeImage(1)
         let fake = FakeRecognizer(holding: true)

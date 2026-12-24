@@ -84,7 +84,7 @@ final class ItemEditService {
         if let tiff = image.tiffRepresentation, tiff.count <= Constants.maxContentSize {
             representations.append((type: UTType.tiff.identifier, data: tiff))
         }
-        let saved = try apply(representations: representations, title: "Image", to: item, mode: mode)
+        let saved = try apply(representations: representations, title: "Image", to: item, mode: mode, isImage: true)
         onImageSaved?(saved)
         return saved
     }
@@ -95,8 +95,11 @@ final class ItemEditService {
         representations: [(type: String, data: Data)],
         title: String,
         to item: ClipboardItem,
-        mode: SaveMode
+        mode: SaveMode,
+        isImage: Bool = false
     ) throws -> ClipboardItem {
+        // Read before the text it depends on is cleared below.
+        let maskedUntilRead: Bool? = isImage && item.masksEditedImage ? true : nil
         let hash = ClipboardItem.generateHash(from: representations)
         let newContents = representations.map { ClipboardItemContent(type: $0.type, value: $0.data) }
 
@@ -113,6 +116,7 @@ final class ItemEditService {
             item.contentHash = hash
             // In this same save: text from before the edit may be what was redacted.
             item.recognizedText = nil
+            item.maskedUntilRead = maskedUntilRead
             item.lastCopiedAt = Date()
             target = item
 
@@ -124,6 +128,9 @@ final class ItemEditService {
                 contentHash: hash
             )
             copy.contents = newContents
+            copy.maskedUntilRead = maskedUntilRead
+            // Only a "sensitive" mark: "not sensitive" was said of the original's content.
+            if item.sensitivityOverride == true { copy.sensitivityOverride = true }
             storageManager.context.insert(copy)
             target = copy
         }

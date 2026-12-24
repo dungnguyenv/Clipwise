@@ -114,7 +114,7 @@ final class TextRecognitionService {
             store(String(text.prefix(Constants.maxRecognizedTextLength)), for: id, hash: hash)
         case .unreadableImage:
             consecutiveFailures = 0
-            store("", for: id, hash: hash)
+            store("", for: id, hash: hash, wasRead: false)
         case .failed:
             failedHashes.insert(hash)
             consecutiveFailures += 1
@@ -142,10 +142,12 @@ final class TextRecognitionService {
     }
 
     /// Drops the result if the item was deleted or edited while its image was being read:
-    /// text from before a redaction must not come back.
-    private func store(_ text: String, for id: PersistentIdentifier, hash: String) {
+    /// text from before a redaction must not come back. An image that could not be read
+    /// keeps its mask, since nothing shows that the key is gone.
+    private func store(_ text: String, for id: PersistentIdentifier, hash: String, wasRead: Bool = true) {
         guard let item = storageManager.item(withID: id), item.contentHash == hash else { return }
         item.recognizedText = text
+        if wasRead { item.maskedUntilRead = nil }
         do {
             try storageManager.context.save()
         } catch {
