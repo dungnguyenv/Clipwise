@@ -115,6 +115,36 @@ final class StorageManager {
         return try? context.fetch(descriptor).first
     }
 
+    // MARK: - Text Recognition
+
+    /// `nil` when the item has been deleted. Not `context.model(for:)`, which returns an
+    /// unusable object in that case.
+    func item(withID id: PersistentIdentifier) -> ClipboardItem? {
+        var descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.persistentModelID == id }
+        )
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    /// Items with no recognition result yet, newest first. Includes items that are not
+    /// images: telling them apart means loading their contents, which is what fetching
+    /// only identifiers avoids.
+    func identifiersAwaitingRecognition() -> [PersistentIdentifier] {
+        var descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.recognizedText == nil },
+            sortBy: [SortDescriptor(\.lastCopiedAt, order: .reverse)]
+        )
+        // `fetchIdentifiers` throws when asked to sort pending changes.
+        descriptor.includePendingChanges = false
+        do {
+            return try context.fetchIdentifiers(descriptor)
+        } catch {
+            NSLog("[Clipwise] Failed to list items awaiting recognition: \(error)")
+            return []
+        }
+    }
+
     // MARK: - History Limit
 
     /// Trims unpinned history down to `limit`, oldest first. Pinned items are exempt
