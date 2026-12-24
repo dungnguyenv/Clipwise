@@ -23,6 +23,13 @@ targets:
         excludes:
           - "**/*.entitlements"
           - "Info.plist"
+      - path: Shared
+    dependencies:
+      - target: ClipwiseOCR
+        embed: true
+        codeSign: true
+        copy:
+          destination: executables
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.clipwise.app
@@ -43,6 +50,21 @@ targets:
         NSAppleEventsUsageDescription: "Clipwise needs permission to paste content into other applications."
         CFBundleDisplayName: Clipwise
         CFBundleName: Clipwise
+
+  # Reads one image on stdin, prints its text as JSON and exits, so Vision's ~100 MB
+  # never stays in the app.
+  ClipwiseOCR:
+    type: tool
+    platform: macOS
+    sources: [ClipwiseOCR, Shared]
+    settings:
+      base:
+        PRODUCT_NAME: ClipwiseOCR
+        # Never rename either: see CLAUDE.md, "Image Text Recognition".
+        PRODUCT_BUNDLE_IDENTIFIER: com.clipwise.app.ocr
+        CREATE_INFOPLIST_SECTION_IN_BINARY: true
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: true
 
   ClipwiseTests:
     type: bundle.unit-test
