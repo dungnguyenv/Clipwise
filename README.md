@@ -23,7 +23,7 @@ A lightweight, native macOS clipboard manager — inspired by [Maccy](https://ma
 
 ## Installation
 
-1. Download `Clipwise-1.0.0.dmg` from [Releases](https://github.com/dungnguyenv/Clipwise/releases)
+1. Download `Clipwise-1.1.0.dmg` from [Releases](https://github.com/dungnguyenv/Clipwise/releases)
 2. Open the DMG and drag **Clipwise** to **Applications**
 3. Launch Clipwise — it appears as a clipboard icon in the menu bar
 4. Grant permission to paste when prompted, in System Settings → Privacy & Security:

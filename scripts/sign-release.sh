@@ -24,6 +24,11 @@ fi
 # let any other process control Clipwise and so use its permission.
 SIGN=(codesign --force "${IDENTITY[@]}" --options runtime --timestamp=none)
 HELPER="$APP/Contents/MacOS/ClipwiseOCR"
+
+# Debug symbols name every source file by its full path, home folder included. The dSYMs
+# next to the app keep them. Must come before signing.
+strip -S "$APP/Contents/MacOS/Clipwise" "$HELPER" 2>/dev/null
+
 "${SIGN[@]}" --identifier com.clipwise.app.ocr "$HELPER"
 "${SIGN[@]}" --entitlements "$ENTITLEMENTS" "$APP"
 
@@ -34,4 +39,8 @@ for binary in "$APP" "$HELPER"; do
         exit 1
     fi
 done
+if nm -ap "$APP/Contents/MacOS/Clipwise" "$HELPER" 2>/dev/null | grep -q "$HOME"; then
+    echo "error: the build still contains paths from $HOME" >&2
+    exit 1
+fi
 echo "$RESULT"
