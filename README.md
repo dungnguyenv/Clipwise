@@ -19,14 +19,17 @@ A lightweight, native macOS clipboard manager — inspired by [Maccy](https://ma
 ## Requirements
 
 - macOS 14.0 (Sonoma) or later
-- Accessibility permission (for auto-paste)
+- Permission to control other apps (for auto-paste)
 
 ## Installation
 
 1. Download `Clipwise-1.0.0.dmg` from [Releases](https://github.com/dungnguyenv/Clipwise/releases)
 2. Open the DMG and drag **Clipwise** to **Applications**
 3. Launch Clipwise — it appears as a clipboard icon in the menu bar
-4. Grant **Accessibility** permission when prompted (System Settings → Privacy & Security → Accessibility)
+4. Grant permission to paste when prompted, in System Settings → Privacy & Security:
+   - macOS 27.3 or later: **System & App Protection Override** → **+** → Clipwise → **Override System Protections**
+   - macOS 27.0–27.2: **Device Control and Data Access**
+   - macOS 26 or earlier: **Accessibility**
 
 > First launch: macOS may show "unidentified developer" warning. Right-click the app → Open → "Open Anyway".
 

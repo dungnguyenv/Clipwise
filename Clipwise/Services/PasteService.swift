@@ -165,15 +165,20 @@ final class PasteService {
 
     private static func promptAccessibility() {
         let alert = NSAlert()
-        alert.messageText = "Accessibility Permission Required"
-        alert.informativeText = "Clipwise needs Accessibility permission to paste automatically.\n\nGo to: System Settings → Privacy & Security → Accessibility\n\nAdd and enable Clipwise."
+        let instructions = AccessibilityHelper.instructions(on: ProcessInfo.processInfo.operatingSystemVersion)
+        alert.messageText = "Permission Required to Paste"
+        alert.informativeText = """
+            Clipwise needs your permission to paste automatically. Without it, press ⌘V \
+            yourself: the item is already on the clipboard.
+
+            \(instructions)
+            """
         alert.alertStyle = .warning
         alert.addButton(withTitle: "Open Settings")
         alert.addButton(withTitle: "Cancel")
 
         if alert.runModal() == .alertFirstButtonReturn {
-            let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-            AXIsProcessTrustedWithOptions(options)
+            AccessibilityHelper.openSettings()
         }
     }
 }

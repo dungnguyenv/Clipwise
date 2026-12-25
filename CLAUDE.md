@@ -65,7 +65,7 @@ Clipwise is a **macOS clipboard manager** (similar to Maccy). It uses a **hybrid
 
 ### Key Constraints
 
-- **Accessibility permission**: Required for paste simulation. macOS ties this to the binary's code signature — rebuilding in Xcode invalidates it. When developing paste features, build once then run via `open .app` instead of Xcode Run.
+- **Accessibility permission**: Required for paste simulation. macOS ties this to the binary's code signature — rebuilding in Xcode invalidates it. When developing paste features, build once then run via `open .app` instead of Xcode Run. macOS 27.3 moved it to Privacy & Security → "System & App Protection Override" (27.0–27.2: "Device Control and Data Access"); the pane still named "Accessibility" is for assistive apps and cannot list Clipwise. `AccessibilityHelper` holds the names and the Settings link.
 - **App Sandbox disabled**: Required for clipboard monitoring, CGEvent posting, and global hotkeys. Documented in `Clipwise.entitlements`.
 - **@MainActor everywhere**: All services and state are `@MainActor`-isolated because `NSPasteboard`, `NSStatusItem`, SwiftData `ModelContext`, and AppKit APIs require main thread access.
 - **No push API for clipboard**: macOS has no notification for pasteboard changes. Polling `NSPasteboard.changeCount` is the only reliable method.
