@@ -36,6 +36,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupFloatingPanel()
         setupHotKey()
         startClipboardMonitor()
+        startTextRecognition()
+        appState.startSecretExpirySweep()
         configureDockIcon()
         checkAccessibility()
     }
@@ -46,6 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// shows no prompt.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         editorWindowController?.confirmTerminate() == false ? .terminateCancel : .terminateNow
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        // nil under XCTest, as above.
+        appState?.textRecognitionService.stop()
     }
 
     // MARK: - Status Item
@@ -173,6 +180,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         appState.clipboardMonitor.start(interval: Constants.pollingInterval)
     }
 
+    // MARK: - Text Recognition
+
+    private func startTextRecognition() {
+        for name in [UserDefaults.didChangeNotification, .NSProcessInfoPowerStateDidChange] {
+            // Neither notification promises to arrive on the main thread.
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] _ in
+                Task { @MainActor in
+                    self?.appState.textRecognitionService.resumeIfPossible()
+                }
+            }
+        }
+        appState.textRecognitionService.start()
+    }
+
     // MARK: - Dock Icon
 
     private func configureDockIcon() {
@@ -193,7 +214,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hostingView = NSHostingView(rootView: settingsView)
 
         let window = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 460, height: 340),
+            contentRect: NSRect(x: 0, y: 0, width: 460, height: 380),
             styleMask: [.titled, .closable],
             backing: .buffered,
             defer: false

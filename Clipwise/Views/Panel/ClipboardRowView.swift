@@ -4,12 +4,14 @@ struct ClipboardRowView: View {
     let item: ClipboardItem
     let isSelected: Bool
     let isHovering: Bool
+    /// The text around the match when a search found this item through its image's text.
+    var matchSnippet: String?
     var onEdit: (() -> Void)?
 
     @AppStorage(Constants.hidePasswordsKey) private var hidePasswords = true
 
     private var isSensitive: Bool {
-        hidePasswords && item.looksLikePassword
+        hidePasswords && item.isSensitive
     }
 
     var body: some View {
@@ -38,6 +40,12 @@ struct ClipboardRowView: View {
                         Text("Sensitive")
                             .font(.system(size: 10))
                             .foregroundStyle(isSelected ? .white.opacity(0.7) : .orange)
+                    } else if let matchSnippet {
+                        Text(matchSnippet)
+                            .font(.system(size: 10))
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .foregroundStyle(isSelected ? .white.opacity(0.7) : .secondary)
                     } else if let appName = item.sourceAppName {
                         Text(appName)
                             .font(.system(size: 10))

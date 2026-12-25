@@ -16,6 +16,24 @@ final class ClipboardItem {
     var sourceAppName: String?
     var contentHash: String  // SHA256 hash for duplicate detection
 
+    /// Manual override of the secret heuristics, set from the row's context menu. `nil`
+    /// means "use the heuristic". Optional on purpose: it was added after the app
+    /// shipped, and an optional attribute is a lightweight migration SwiftData performs
+    /// in place (pinned by `SchemaMigrationTests`) — a non-optional one would have sent
+    /// `StorageManager` down its delete-the-store recovery path on every user's first
+    /// launch.
+    var sensitivityOverride: Bool?
+
+    /// Text read from the item's image by `TextRecognitionService`. `nil` means not done
+    /// yet, `""` means done with nothing found; at most `Constants.maxRecognizedTextLength`
+    /// characters. Optional for the same migration reason as `sensitivityOverride`.
+    var recognizedText: String?
+
+    /// `true` for an image edited while it was masked, until its new text has been read:
+    /// it may still show the key. Not `sensitivityOverride`, which would let secret expiry
+    /// delete it. Optional for the same migration reason.
+    var maskedUntilRead: Bool?
+
     @Relationship(deleteRule: .cascade, inverse: \ClipboardItemContent.item)
     var contents: [ClipboardItemContent] = []
 
@@ -52,12 +70,22 @@ final class ClipboardItem {
         return String(data: data, encoding: .utf8)
     }
 
-    var image: NSImage? {
-        guard let content = contents.first(where: {
+    /// The first image representation's bytes, undecoded.
+    var imageData: Data? {
+        contents.first {
             let utType = UTType($0.type) ?? .data
             return utType.conforms(to: .image)
-        }), let data = content.value else { return nil }
-        return NSImage(data: data)
+        }?.value
+    }
+
+    var image: NSImage? {
+        imageData.flatMap(NSImage.init(data:))
+    }
+
+    /// `nil` until recognition has found some text.
+    var imageTextFacts: ImageTextFacts? {
+        guard let recognizedText, !recognizedText.isEmpty else { return nil }
+        return ImageTextFacts.facts(for: recognizedText)
     }
 
     var fileURLs: [URL] {
@@ -73,6 +101,38 @@ final class ClipboardItem {
 
     // MARK: - Password Detection
 
+    /// What the list, the preview and search exclusion all treat as sensitive: the manual
+    /// override when one is set, the heuristics otherwise. Secret expiry does not use
+    /// this; see `expiresAsSecret`.
+    var isSensitive: Bool {
+        sensitivityOverride ?? looksSensitive
+    }
+
+    /// What secret expiry may delete: like `isSensitive`, but image text has no say.
+    /// Otherwise the launch scan would delete old screenshots within a minute of reading
+    /// them, before the user had seen them flagged.
+    var expiresAsSecret: Bool {
+        sensitivityOverride ?? looksLikePassword
+    }
+
+    private var looksSensitive: Bool {
+        looksLikePassword || imageTextFacts?.containsSecret == true || maskedUntilRead == true
+    }
+
+    /// Whether an edited version of this image starts out masked. False when only a manual
+    /// mark says so, because the mark itself carries over.
+    var masksEditedImage: Bool {
+        isSensitive && looksSensitive
+    }
+
+    /// Flips `isSensitive`. Lands back on `nil` whenever the wanted state is what the
+    /// heuristic already says, so marking and then unmarking an item leaves no
+    /// redundant override behind — the override only ever records a disagreement.
+    func toggleSensitivityOverride() {
+        let wanted = !isSensitive
+        sensitivityOverride = wanted == looksSensitive ? nil : wanted
+    }
+
     /// Heuristic: does this item's plain text look like a password or secret?
     /// The decision lives in the static `looksLikePassword(_:)` so it can be tested
     /// without a `ModelContext`; this just feeds it the plain-text representation.
@@ -87,7 +147,7 @@ final class ClipboardItem {
     /// that is two character classes, which the rule alone never flags. Checked after
     /// the shape guard (single line, no spaces, 8–128 chars) but before the exclusions,
     /// so `sk-...` still wins when its body happens to contain "@" or end in ".dev".
-    private static let secretPrefixes: [String] = [
+    static let secretPrefixes: [String] = [
         // OpenAI / Anthropic / Stripe
         "sk-", "pk-", "sk_live_", "sk_test_", "rk_live_", "rk_test_",
         // GitHub / GitLab

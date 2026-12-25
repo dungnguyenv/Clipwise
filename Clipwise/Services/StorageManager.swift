@@ -115,6 +115,36 @@ final class StorageManager {
         return try? context.fetch(descriptor).first
     }
 
+    // MARK: - Text Recognition
+
+    /// `nil` when the item has been deleted. Not `context.model(for:)`, which returns an
+    /// unusable object in that case.
+    func item(withID id: PersistentIdentifier) -> ClipboardItem? {
+        var descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.persistentModelID == id }
+        )
+        descriptor.fetchLimit = 1
+        return try? context.fetch(descriptor).first
+    }
+
+    /// Items with no recognition result yet, newest first. Includes items that are not
+    /// images: telling them apart means loading their contents, which is what fetching
+    /// only identifiers avoids.
+    func identifiersAwaitingRecognition() -> [PersistentIdentifier] {
+        var descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.recognizedText == nil },
+            sortBy: [SortDescriptor(\.lastCopiedAt, order: .reverse)]
+        )
+        // `fetchIdentifiers` throws when asked to sort pending changes.
+        descriptor.includePendingChanges = false
+        do {
+            return try context.fetchIdentifiers(descriptor)
+        } catch {
+            NSLog("[Clipwise] Failed to list items awaiting recognition: \(error)")
+            return []
+        }
+    }
+
     // MARK: - History Limit
 
     /// Trims unpinned history down to `limit`, oldest first. Pinned items are exempt
@@ -148,12 +178,50 @@ final class StorageManager {
         }
     }
 
+    // MARK: - Secret Expiry
+
+    /// Deletes unpinned sensitive items last copied before `cutoff`; returns how many.
+    /// The rule (`ClipboardItem.expiresAsSecret`) is computed, not stored, so the
+    /// predicate can only narrow by date and pin state and the check runs on the fetched
+    /// candidates. It is not `isSensitive`: a key found in an image's text masks the
+    /// image but never deletes it. Pinned items
+    /// are exempt for the same reason they are exempt from the history limit: pinning
+    /// is the user saying "keep this".
+    @discardableResult
+    func purgeExpiredSecrets(olderThan cutoff: Date) -> Int {
+        let descriptor = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.lastCopiedAt < cutoff && !$0.isPinned }
+        )
+        guard let candidates = try? context.fetch(descriptor) else { return 0 }
+        let expired = candidates.filter(\.expiresAsSecret)
+        guard !expired.isEmpty else { return 0 }
+        for item in expired {
+            context.delete(item)
+        }
+        do {
+            try context.save()
+        } catch {
+            NSLog("[Clipwise] Failed to purge expired secrets: \(error)")
+            return 0
+        }
+        return expired.count
+    }
+
     func togglePin(_ item: ClipboardItem) {
         item.isPinned.toggle()
         do {
             try context.save()
         } catch {
             NSLog("[Clipwise] Failed to toggle pin: \(error)")
+        }
+    }
+
+    func toggleSensitivity(_ item: ClipboardItem) {
+        item.toggleSensitivityOverride()
+        do {
+            try context.save()
+        } catch {
+            NSLog("[Clipwise] Failed to toggle sensitivity: \(error)")
         }
     }
 }

@@ -5,6 +5,8 @@ struct GeneralSettingsView: View {
     @AppStorage(Constants.searchModeKey) private var searchMode = SearchMode.mixed.rawValue
     @AppStorage(Constants.playSoundOnPasteKey) private var playSoundOnPaste = false
     @AppStorage(Constants.hidePasswordsKey) private var hidePasswords = true
+    @AppStorage(Constants.secretExpiryMinutesKey) private var secretExpiryMinutes = 0
+    @AppStorage(Constants.recognizeImageTextKey) private var recognizeImageText = true
     @State private var launchAtLogin = false
     /// The value we last handed to (or read from) the service. `.onChange` also
     /// observes our own rollback write, and this lets us tell that apart from a
@@ -52,6 +54,26 @@ struct GeneralSettingsView: View {
             Section("Behavior") {
                 Toggle("Play sound on paste", isOn: $playSoundOnPaste)
                 Toggle("Hide passwords & secrets", isOn: $hidePasswords)
+
+                // Independent of the hide toggle on purpose: hiding is about the
+                // screen, expiry is about the disk. Pinned items are never expired.
+                HStack {
+                    Text("Remove secrets from history after:")
+                    Spacer()
+                    Picker("", selection: $secretExpiryMinutes) {
+                        Text("Never").tag(0)
+                        Text("1 minute").tag(1)
+                        Text("5 minutes").tag(5)
+                        Text("15 minutes").tag(15)
+                        Text("1 hour").tag(60)
+                    }
+                    .frame(width: 110)
+                }
+
+                Toggle(isOn: $recognizeImageText) {
+                    Text("Recognize text in images")
+                    Text("Runs on this Mac. The first image can take a minute or more.")
+                }
             }
 
             Section {
