@@ -53,6 +53,7 @@ macro plugin ships with Xcode) and [XcodeGen](https://github.com/yonaskolb/Xcode
 brew install xcodegen
 make doctor    # verify the toolchain
 make run       # debug build + launch
+make signing-cert  # once: keeps the permission to paste across your release builds
 make release   # release build
 make dmg       # package release/Clipwise-<version>.dmg
 ```

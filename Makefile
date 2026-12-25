@@ -18,7 +18,7 @@ SIGN_FLAGS := CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
 DEBUG_APP   := $(DERIVED_DATA)/Build/Products/Debug/Clipwise.app
 RELEASE_APP := $(DERIVED_DATA)/Build/Products/Release/Clipwise.app
 
-.PHONY: doctor generate build release test run dmg clean
+.PHONY: doctor generate signing-cert build release test run dmg clean
 
 ## Verify the toolchain is set up correctly
 doctor:
@@ -31,15 +31,20 @@ doctor:
 generate:
 	xcodegen generate
 
+## Create the certificate that lets updates keep the permission to paste (once per Mac)
+signing-cert:
+	scripts/create-signing-cert.sh
+
 ## Debug build
 build: generate
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
 		-derivedDataPath $(DERIVED_DATA) $(SIGN_FLAGS) build
 
-## Release build
+## Release build, signed with the certificate from `signing-cert` if there is one
 release: generate
 	xcodebuild -project $(PROJECT) -scheme $(SCHEME) -configuration Release \
 		-derivedDataPath $(DERIVED_DATA) $(SIGN_FLAGS) build
+	scripts/sign-release.sh $(RELEASE_APP)
 
 ## Run the unit test bundle
 test: generate
