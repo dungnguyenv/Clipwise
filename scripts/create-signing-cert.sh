@@ -34,7 +34,10 @@ CONF
 /usr/bin/openssl genrsa -out "$DIR/key.pem" 2048 2>/dev/null
 /usr/bin/openssl req -x509 -new -sha256 -days 3650 -config "$DIR/cert.conf" -key "$DIR/key.pem" -out "$DIR/cert.pem"
 
-# -x: the key can't be exported again. -T: only codesign may ask to use it.
-security import "$DIR/key.pem" -k "$KEYCHAIN" -x -T /usr/bin/codesign >/dev/null
+# -x: the key can't be exported again. -T "": no app may use it without asking. Trusting
+# codesign would let any process sign as Clipwise, since any process can run codesign.
+security import "$DIR/key.pem" -k "$KEYCHAIN" -x -T "" >/dev/null
 security import "$DIR/cert.pem" -k "$KEYCHAIN" >/dev/null
 echo "Created \"$NAME\", valid for 10 years."
+echo "When macOS asks whether codesign may use it, choose Allow, not Always Allow: after"
+echo "Always Allow, any software on this Mac could sign as Clipwise and use its permission."
