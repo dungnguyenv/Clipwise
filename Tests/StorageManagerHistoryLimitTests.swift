@@ -3,7 +3,8 @@ import UniformTypeIdentifiers
 import XCTest
 @testable import Clipwise
 
-/// Characterisation tests for `StorageManager.enforceHistoryLimit`.
+/// Characterisation tests for `StorageManager.enforceHistoryLimit`, and for `fetchAll`,
+/// which has to apply the limit the same way.
 ///
 /// This runs on every single clipboard capture, so it is the one storage call
 /// whose cost is worth pinning down: the limit applies to *unpinned* items only,
@@ -122,5 +123,32 @@ final class StorageManagerHistoryLimitTests: XCTestCase {
         let contents = (try? storage.context.fetch(FetchDescriptor<ClipboardItemContent>())) ?? []
         XCTAssertEqual(contents.count, 1)
         XCTAssertEqual(contents.first?.value.flatMap { String(data: $0, encoding: .utf8) }, "newest")
+    }
+
+    // MARK: - fetchAll
+
+    /// A pinned item older than the newest `limit` stays in the store, so leaving it out
+    /// here made it vanish from the list and from search with no way to reach it.
+    func testFetchAllIncludesPinnedItemsOlderThanTheNewestOnes() {
+        let storage = makeStorage()
+        insertItem(title: "pinned-old", ageInSeconds: 60, isPinned: true, in: storage)
+        insertItem(title: "older", ageInSeconds: 30, in: storage)
+        insertItem(title: "newer", ageInSeconds: 20, in: storage)
+        insertItem(title: "newest", ageInSeconds: 10, in: storage)
+
+        XCTAssertEqual(storage.fetchAll(limit: 2).map(\.title), ["newest", "newer", "pinned-old"])
+    }
+
+    func testFetchAllDoesNotCountPinnedItemsTowardTheLimit() {
+        let storage = makeStorage()
+        insertItem(title: "older", ageInSeconds: 40, in: storage)
+        insertItem(title: "newer", ageInSeconds: 30, in: storage)
+        insertItem(title: "pinned-new", ageInSeconds: 20, isPinned: true, in: storage)
+        insertItem(title: "pinned-newest", ageInSeconds: 10, isPinned: true, in: storage)
+
+        XCTAssertEqual(
+            storage.fetchAll(limit: 2).map(\.title),
+            ["pinned-newest", "pinned-new", "newer", "older"]
+        )
     }
 }

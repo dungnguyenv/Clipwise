@@ -95,13 +95,24 @@ final class StorageManager {
         }
     }
 
+    /// Every pinned item plus the newest `limit` unpinned ones, newest first. Two fetches
+    /// because one `fetchLimit` over both would drop a pinned item once enough newer ones
+    /// arrive: still in the store, but never listed or searched. Same rule as
+    /// `enforceHistoryLimit`: pinned items don't count against the limit.
     func fetchAll(limit: Int = 200) -> [ClipboardItem] {
-        var descriptor = FetchDescriptor<ClipboardItem>(
-            sortBy: [SortDescriptor(\.lastCopiedAt, order: .reverse)]
+        let newestFirst = [SortDescriptor(\ClipboardItem.lastCopiedAt, order: .reverse)]
+        let pinned = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.isPinned },
+            sortBy: newestFirst
         )
-        descriptor.fetchLimit = limit
+        var unpinned = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { !$0.isPinned },
+            sortBy: newestFirst
+        )
+        unpinned.fetchLimit = limit
         do {
-            return try context.fetch(descriptor)
+            return try (context.fetch(pinned) + context.fetch(unpinned))
+                .sorted { $0.lastCopiedAt > $1.lastCopiedAt }
         } catch {
             NSLog("[Clipwise] Failed to fetch items: \(error)")
             return []
