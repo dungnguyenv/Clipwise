@@ -91,6 +91,8 @@ Each release includes a SHA-256 checksum. If you would rather not run a download
 | `↑` `↓` | Move through items |
 | `Return` | Paste the selected item |
 | `⌘E` | Edit the selected item |
+| `⌘P` | Pin or unpin the selected item |
+| `⌫` | Delete the selected item, unless it is pinned or the search field has text |
 | `Esc` | Close |
 
 Right-click an item to pin, copy, delete or edit it, or to change whether it is hidden.

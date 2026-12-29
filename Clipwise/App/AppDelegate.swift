@@ -112,6 +112,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             self.appState.editItem(at: self.appState.selectedIndex)
         }
+
+        floatingPanel.onTogglePin = { [weak self] in
+            guard let self else { return }
+            self.appState.togglePin(at: self.appState.selectedIndex)
+        }
+
+        floatingPanel.onRemove = { [weak self] in
+            // The beep says the key was seen: a pinned item is not removed this way.
+            if self?.appState.removeSelectedItem() == false { NSSound.beep() }
+        }
     }
 
     func togglePanel() {

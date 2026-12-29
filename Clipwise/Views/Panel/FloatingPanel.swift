@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 
 final class FloatingPanel: NSPanel {
     var onDismiss: (() -> Void)?
@@ -11,6 +12,10 @@ final class FloatingPanel: NSPanel {
     /// the key window before the menu, or the menu item turns out to be disabled and
     /// the event falls through to us anyway.
     var onEdit: (() -> Void)?
+    /// Fired for ⌘P, which the default menu gives to "Print…". Here for the same reason.
+    var onTogglePin: (() -> Void)?
+    /// Fired for ⌫ while the search field is empty. See `sendEvent(_:)`.
+    var onRemove: (() -> Void)?
 
     init(contentView: NSView) {
         super.init(
@@ -74,17 +79,40 @@ final class FloatingPanel: NSPanel {
     /// has Caps Lock on.
     private static let relevantModifiers: NSEvent.ModifierFlags = [.command, .shift, .control, .option]
 
-    /// Matches Command-E with no other *relevant* modifiers (see `relevantModifiers`),
+    /// Matches ⌘E and ⌘P with no other *relevant* modifiers (see `relevantModifiers`),
     /// so ⌘⇧E / ⌘⌃E etc. pass through untouched, and Caps Lock doesn't matter either
     /// way. Returning `true` claims the event outright; returning `false` (via `super`)
     /// lets normal key-equivalent dispatch continue for everything else.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
-        if event.modifierFlags.intersection(Self.relevantModifiers) == .command,
-           event.charactersIgnoringModifiers?.lowercased() == "e" {
-            onEdit?()
-            return true
+        if event.modifierFlags.intersection(Self.relevantModifiers) == .command {
+            switch event.charactersIgnoringModifiers?.lowercased() {
+            case "e":
+                onEdit?()
+                return true
+            case "p":
+                onTogglePin?()
+                return true
+            default:
+                break
+            }
         }
         return super.performKeyEquivalent(with: event)
+    }
+
+    /// Takes ⌫ only when it has nothing to delete in the search field. Asks the field's
+    /// editor rather than `AppState.searchQuery`, which SwiftUI updates later, so ⌫ can
+    /// never remove an item while there is still text, composed text included.
+    override func sendEvent(_ event: NSEvent) {
+        guard event.type == .keyDown,
+              event.keyCode == UInt16(kVK_Delete),
+              event.modifierFlags.intersection(Self.relevantModifiers).isEmpty,
+              let editor = firstResponder as? NSTextView, editor.string.isEmpty
+        else {
+            super.sendEvent(event)
+            return
+        }
+        // Holding ⌫ to clear a search keeps repeating after the last character is gone.
+        if !event.isARepeat { onRemove?() }
     }
 
     func showNearStatusItem(_ statusItem: NSStatusItem) {
