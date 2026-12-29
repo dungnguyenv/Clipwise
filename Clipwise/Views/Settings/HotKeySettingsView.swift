@@ -28,7 +28,7 @@ struct HotKeySettingsView: View {
                     shortcutRow("⏎ Return", "Paste selected item")
                     shortcutRow("⎋ Escape", "Close popup")
                     shortcutRow("⌘P", "Pin / Unpin item")
-                    shortcutRow("⌫ Delete", "Remove item")
+                    shortcutRow("⌫ Delete", "Remove unpinned item (when search is empty)")
                 }
             }
         }

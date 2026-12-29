@@ -91,6 +91,8 @@ Mỗi bản phát hành đều kèm mã SHA-256 để đối chiếu. Nếu khô
 | `↑` `↓` | Di chuyển giữa các mục |
 | `Return` | Dán mục đang chọn |
 | `⌘E` | Sửa mục đang chọn |
+| `⌘P` | Ghim hoặc bỏ ghim mục đang chọn |
+| `⌫` | Xóa mục đang chọn, trừ khi mục đó đã ghim hoặc ô tìm kiếm đang có chữ |
 | `Esc` | Đóng |
 
 Nhấp chuột phải vào một mục để ghim, copy, xóa, sửa, hoặc đổi việc ẩn hay hiện nội dung.

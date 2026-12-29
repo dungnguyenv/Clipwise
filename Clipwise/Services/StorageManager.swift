@@ -82,26 +82,42 @@ final class StorageManager {
         }
     }
 
-    func deleteAll() {
+    func unpinnedCount() -> Int {
+        let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { !$0.isPinned })
+        return (try? context.fetchCount(descriptor)) ?? 0
+    }
+
+    func deleteUnpinned() {
         do {
-            let items = try context.fetch(FetchDescriptor<ClipboardItem>())
+            let items = try context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { !$0.isPinned }))
             for item in items {
                 context.delete(item)
             }
             try context.save()
-            NSLog("[Clipwise] Cleared all clipboard history (\(items.count) items)")
+            NSLog("[Clipwise] Cleared clipboard history (\(items.count) unpinned items)")
         } catch {
-            NSLog("[Clipwise] Failed to delete all: \(error)")
+            NSLog("[Clipwise] Failed to clear history: \(error)")
         }
     }
 
+    /// Every pinned item plus the newest `limit` unpinned ones, newest first. Two fetches
+    /// because one `fetchLimit` over both would drop a pinned item once enough newer ones
+    /// arrive: still in the store, but never listed or searched. Same rule as
+    /// `enforceHistoryLimit`: pinned items don't count against the limit.
     func fetchAll(limit: Int = 200) -> [ClipboardItem] {
-        var descriptor = FetchDescriptor<ClipboardItem>(
-            sortBy: [SortDescriptor(\.lastCopiedAt, order: .reverse)]
+        let newestFirst = [SortDescriptor(\ClipboardItem.lastCopiedAt, order: .reverse)]
+        let pinned = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { $0.isPinned },
+            sortBy: newestFirst
         )
-        descriptor.fetchLimit = limit
+        var unpinned = FetchDescriptor<ClipboardItem>(
+            predicate: #Predicate { !$0.isPinned },
+            sortBy: newestFirst
+        )
+        unpinned.fetchLimit = limit
         do {
-            return try context.fetch(descriptor)
+            return try (context.fetch(pinned) + context.fetch(unpinned))
+                .sorted { $0.lastCopiedAt > $1.lastCopiedAt }
         } catch {
             NSLog("[Clipwise] Failed to fetch items: \(error)")
             return []

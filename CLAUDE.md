@@ -160,6 +160,24 @@ Two SDK quirks worth knowing before touching the renderer or its tests:
   nothing — a no-op that silently reduced the highlighter to a plain
   35%-alpha stroke and went unnoticed through five review passes.
 
+### Panel Keys and Clearing
+
+`FloatingPanel` handles three keys itself. ⌘E and ⌘P go through
+`performKeyEquivalent(_:)`, for the reason given under "Item Editor". ⌫ goes through
+`sendEvent(_:)` and removes the selected item only when the search field's *editor* is
+empty; `AppState.searchQuery` lags behind it. Auto-repeat is ignored, or holding ⌫ to
+clear a search would run on into the history.
+
+Nothing that deletes in bulk or by a stray key takes a pinned item: not ⌫, "Clear All",
+the history limit or secret expiry. Only the context menu's "Delete" does.
+`StorageManager.fetchAll` must therefore load every pinned item, whatever the limit.
+
+After a pin or a delete, `AppState.keepingSelection` keeps the selection on its item (or
+its row, if the item is gone). `applySearch` alone resets it to the top, so a second ⌘P or
+⌫ would hit a different item.
+
+Both clear buttons call `AppState.clearAll()`, which asks first through `confirmClearAll`.
+
 ### Image Text Recognition
 
 `TextRecognitionService` reads the text of image items one at a time and stores it in

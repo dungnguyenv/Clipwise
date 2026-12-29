@@ -90,6 +90,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                     self?.openSettings()
                 }
+            },
+            onClearAll: { [weak self] in
+                self?.hidePanel()
+                // As above: the prompt takes key status, which dismisses the panel anyway.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    self?.appState.clearAll()
+                }
             }
         )
 
@@ -104,6 +111,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         floatingPanel.onEdit = { [weak self] in
             guard let self else { return }
             self.appState.editItem(at: self.appState.selectedIndex)
+        }
+
+        floatingPanel.onTogglePin = { [weak self] in
+            guard let self else { return }
+            self.appState.togglePin(at: self.appState.selectedIndex)
+        }
+
+        floatingPanel.onRemove = { [weak self] in
+            // The beep says the key was seen: a pinned item is not removed this way.
+            if self?.appState.removeSelectedItem() == false { NSSound.beep() }
         }
     }
 
@@ -210,7 +227,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let settingsView = SettingsView()
+        let settingsView = SettingsView(onClearHistory: { [weak self] in self?.appState.clearAll() })
         let hostingView = NSHostingView(rootView: settingsView)
 
         let window = NSWindow(

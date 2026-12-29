@@ -118,10 +118,16 @@ final class AppState {
     /// change it. Without a query the list does not depend on image text.
     func refreshAfterRecognition() {
         guard !searchQuery.isEmpty else { return }
+        keepingSelection { applySearch() }
+    }
+
+    /// Runs `update`, which moves the selection to the top, then puts it back on the item
+    /// it was on or, if that item is gone, on the row that took its place.
+    private func keepingSelection(during update: () -> Void) {
         let previousIndex = selectedIndex
         let selectedID = filteredItems.indices.contains(previousIndex) ? filteredItems[previousIndex].id : nil
 
-        applySearch()
+        update()
 
         selectedIndex = filteredItems.firstIndex { $0.id == selectedID }
             ?? min(previousIndex, max(filteredItems.count - 1, 0))
@@ -193,15 +199,28 @@ final class AppState {
     func deleteItem(at index: Int) {
         guard index < filteredItems.count else { return }
         let item = filteredItems[index]
-        storageManager.delete(item)
-        loadItems()
+        keepingSelection {
+            storageManager.delete(item)
+            loadItems()
+        }
+    }
+
+    /// ⌫ in the panel. Returns `false` if there was nothing it may remove. Pinned items
+    /// are exempt: the top one is selected whenever the panel opens, so one ⌫ too many
+    /// after clearing a search would delete it with no way back.
+    func removeSelectedItem() -> Bool {
+        guard filteredItems.indices.contains(selectedIndex), !filteredItems[selectedIndex].isPinned else {
+            return false
+        }
+        deleteItem(at: selectedIndex)
+        return true
     }
 
     func togglePin(at index: Int) {
         guard index < filteredItems.count else { return }
         let item = filteredItems[index]
         storageManager.togglePin(item)
-        applySearch()
+        keepingSelection { applySearch() }
     }
 
     /// Flips the manual sensitivity mark on a row. Re-runs the search afterwards: with
@@ -214,8 +233,13 @@ final class AppState {
         applySearch()
     }
 
+    /// Asks whether to delete that many items. Replaced in tests.
+    var confirmClearAll: (_ count: Int) -> Bool = ClearHistoryAlert.confirm
+
+    /// Deletes every unpinned item, not just the ones a search is showing, after asking.
     func clearAll() {
-        storageManager.deleteAll()
+        guard confirmClearAll(storageManager.unpinnedCount()) else { return }
+        storageManager.deleteUnpinned()
         loadItems()
     }
 

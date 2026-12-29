@@ -6,7 +6,8 @@ struct ClipwiseApp: App {
 
     var body: some Scene {
         Settings {
-            SettingsView()
+            // Reads `appState` on the click, not here: this can run before the delegate has one.
+            SettingsView(onClearHistory: { appDelegate.appState?.clearAll() })
                 .environment(appDelegate.appState ?? AppState())
         }
     }

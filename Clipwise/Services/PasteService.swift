@@ -4,12 +4,31 @@ import CoreGraphics
 
 @MainActor
 final class PasteService {
+    private let pasteboard: NSPasteboard
+    private let pressCommandV: @Sendable () -> Bool
+    private let playSound: @MainActor () -> Void
 
-    func paste(_ item: ClipboardItem, to targetApp: NSRunningApplication?, dismissPanel: (() -> Void)?) {
+    /// The parameters are for tests, which must not replace what the user has copied or
+    /// type into whatever app they are using.
+    init(
+        pasteboard: NSPasteboard = .general,
+        pressCommandV: @escaping @Sendable () -> Bool = { PasteService.simulateCommandV() },
+        playSound: @escaping @MainActor () -> Void = { NSSound(named: "Pop")?.play() }
+    ) {
+        self.pasteboard = pasteboard
+        self.pressCommandV = pressCommandV
+        self.playSound = playSound
+    }
+
+    /// The returned task ends once ⌘V has been pressed, or could not be.
+    @discardableResult
+    func paste(
+        _ item: ClipboardItem, to targetApp: NSRunningApplication?, dismissPanel: (() -> Void)?
+    ) -> Task<Void, Never>? {
         let success = writeToPasteboard(item)
         guard success else {
             NSLog("[Clipwise] writeToPasteboard failed")
-            return
+            return nil
         }
 
         dismissPanel?()
@@ -23,15 +42,13 @@ final class PasteService {
         targetApp?.activate()
 
         // Wait for target to be frontmost on background thread, then paste
-        Task.detached(priority: .userInitiated) {
+        return Task.detached(priority: .userInitiated) { [pressCommandV, playSound] in
             await Self.waitForFrontmost(pid: pid, timeout: 2.0)
 
-            // Try osascript first, fall back to CGEvent
-            if Self.simulateViaOsascript() {
-                NSLog("[Clipwise] Paste via osascript OK")
-            } else if AXIsProcessTrustedWithOptions(nil) {
-                Self.simulateViaCGEvent()
-                NSLog("[Clipwise] Paste via CGEvent")
+            if pressCommandV() {
+                await MainActor.run {
+                    if UserDefaults.standard.bool(forKey: Constants.playSoundOnPasteKey) { playSound() }
+                }
             } else {
                 NSLog("[Clipwise] FAILED: No paste method available. Requesting Accessibility...")
                 await MainActor.run {
@@ -43,7 +60,6 @@ final class PasteService {
 
     @discardableResult
     func writeToPasteboard(_ item: ClipboardItem) -> Bool {
-        let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
 
         // File URLs need to be written as real NSURL objects so macOS registers
@@ -107,6 +123,20 @@ final class PasteService {
             }
             try? await Task.sleep(for: .milliseconds(10))
         }
+    }
+
+    // MARK: - Pressing ⌘V
+
+    /// Tries osascript first, then CGEvent. Returns `false` when neither is available.
+    private nonisolated static func simulateCommandV() -> Bool {
+        if simulateViaOsascript() {
+            NSLog("[Clipwise] Paste via osascript OK")
+            return true
+        }
+        guard AXIsProcessTrustedWithOptions(nil) else { return false }
+        simulateViaCGEvent()
+        NSLog("[Clipwise] Paste via CGEvent")
+        return true
     }
 
     // MARK: - Method 1: osascript subprocess

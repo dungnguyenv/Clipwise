@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct GeneralSettingsView: View {
+    var onClearHistory: () -> Void
+
     @AppStorage(Constants.historyLimitKey) private var historyLimit = Constants.defaultHistoryLimit
     @AppStorage(Constants.searchModeKey) private var searchMode = SearchMode.mixed.rawValue
     @AppStorage(Constants.playSoundOnPasteKey) private var playSoundOnPaste = false
@@ -77,9 +79,7 @@ struct GeneralSettingsView: View {
             }
 
             Section {
-                Button("Clear All History") {
-                    // Handled by AppState via environment
-                }
+                Button("Clear All History", action: onClearHistory)
             }
         }
         .formStyle(.grouped)
