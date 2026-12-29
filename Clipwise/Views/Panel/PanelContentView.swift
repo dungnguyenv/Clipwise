@@ -4,6 +4,7 @@ struct PanelContentView: View {
     @Bindable var appState: AppState
     var onDismiss: () -> Void
     var onOpenSettings: () -> Void
+    var onClearAll: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
@@ -40,7 +41,7 @@ struct PanelContentView: View {
 
             FooterView(
                 itemCount: appState.filteredItems.count,
-                onClearAll: { appState.clearAll() }
+                onClearAll: onClearAll
             )
         }
         .frame(

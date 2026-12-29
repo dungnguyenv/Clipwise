@@ -82,16 +82,21 @@ final class StorageManager {
         }
     }
 
-    func deleteAll() {
+    func unpinnedCount() -> Int {
+        let descriptor = FetchDescriptor<ClipboardItem>(predicate: #Predicate { !$0.isPinned })
+        return (try? context.fetchCount(descriptor)) ?? 0
+    }
+
+    func deleteUnpinned() {
         do {
-            let items = try context.fetch(FetchDescriptor<ClipboardItem>())
+            let items = try context.fetch(FetchDescriptor<ClipboardItem>(predicate: #Predicate { !$0.isPinned }))
             for item in items {
                 context.delete(item)
             }
             try context.save()
-            NSLog("[Clipwise] Cleared all clipboard history (\(items.count) items)")
+            NSLog("[Clipwise] Cleared clipboard history (\(items.count) unpinned items)")
         } catch {
-            NSLog("[Clipwise] Failed to delete all: \(error)")
+            NSLog("[Clipwise] Failed to clear history: \(error)")
         }
     }
 

@@ -214,8 +214,13 @@ final class AppState {
         applySearch()
     }
 
+    /// Asks whether to delete that many items. Replaced in tests.
+    var confirmClearAll: (_ count: Int) -> Bool = ClearHistoryAlert.confirm
+
+    /// Deletes every unpinned item, not just the ones a search is showing, after asking.
     func clearAll() {
-        storageManager.deleteAll()
+        guard confirmClearAll(storageManager.unpinnedCount()) else { return }
+        storageManager.deleteUnpinned()
         loadItems()
     }
 

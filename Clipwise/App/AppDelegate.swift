@@ -90,6 +90,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                     self?.openSettings()
                 }
+            },
+            onClearAll: { [weak self] in
+                self?.hidePanel()
+                // As above: the prompt takes key status, which dismisses the panel anyway.
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    self?.appState.clearAll()
+                }
             }
         )
 
