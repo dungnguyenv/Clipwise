@@ -217,7 +217,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
 
-        let settingsView = SettingsView()
+        let settingsView = SettingsView(onClearHistory: { [weak self] in self?.appState.clearAll() })
         let hostingView = NSHostingView(rootView: settingsView)
 
         let window = NSWindow(

@@ -26,6 +26,8 @@ enum SettingsTab: String, CaseIterable {
 }
 
 struct SettingsView: View {
+    var onClearHistory: () -> Void
+
     @State private var selectedTab: SettingsTab = .general
 
     var body: some View {
@@ -50,7 +52,7 @@ struct SettingsView: View {
             Group {
                 switch selectedTab {
                 case .general:
-                    GeneralSettingsView()
+                    GeneralSettingsView(onClearHistory: onClearHistory)
                 case .shortcuts:
                     HotKeySettingsView()
                 case .ignoredApps:
